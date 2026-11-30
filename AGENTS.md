@@ -1,6 +1,6 @@
 # Agent rules for inventory-lab
 
-This is an experiment of [my-factory](https://github.com/Henry-cmd325/my-factory). Follow the factory skills; when a skill and this file disagree, the skill wins, and note the conflict in `EXPERIMENTS.md`.
+This is an experiment of [my-factory](https://github.com/Henry-cmd325/my-factory). Follow the factory skills (the `factory` plugin, installed through `.claude/settings.json`); when a skill and this file disagree, the skill wins, and note the conflict in `EXPERIMENTS.md`.
 
 ## Defaults
 
