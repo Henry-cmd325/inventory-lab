@@ -8,7 +8,7 @@ One row per run, newest first. "Corrections" counts how many times a human had t
 
 ## Run 1 notes
 
-**Setup.** .NET 10 SDK (`10.0.404`), PostgreSQL 17, CsCheck 5.0.1, xUnit v3, Stryker.NET 5.1.0, all in Docker Compose. The skills from [my-factory](https://github.com/Henry-cmd325/my-factory/tree/main/skills) are copied into `.claude/skills/`.
+**Setup.** .NET 10 SDK (`10.0.404`), PostgreSQL 17, CsCheck 5.0.1, xUnit v3, Stryker.NET 5.1.0, all in Docker Compose. Run 1 used skills copied into `.claude/skills/`. From now on they come from the `factory` plugin of [my-factory](https://github.com/Henry-cmd325/my-factory), pinned by tag in `.claude/settings.json` (`v0.1.0` = the skills as updated after run 1). The "Factory version" column records that tag.
 
 **Timeline (UTC).** 22:32 start. 22:37 first five skills written. 22:41 first green test run. 22:44 Native AOT image builds and answers requests. 22:48 mutation score 100%.
 

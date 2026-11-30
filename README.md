@@ -48,7 +48,7 @@ curl -X POST localhost:8080/stock/ABC-1/issues   -H 'content-type: application/j
 | `src/Inventory.Api/Features/<Area>/<Slice>/` | One folder per use case: endpoint, handler and store |
 | `tests/` | Property-based domain tests, HTTP tests against PostgreSQL, architecture tests |
 | `db/init.sql` | Database schema |
-| `.claude/skills/` | The factory skills used for the runs (see `FACTORY_VERSION`) |
+| `.claude/settings.json` | Installs the factory skills as the `factory` plugin, pinned to a my-factory release tag |
 
 ## Status
 
