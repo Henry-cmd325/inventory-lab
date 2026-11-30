@@ -37,7 +37,10 @@ Only Docker is needed.
 
 ```bash
 curl -X POST localhost:8080/stock/ABC-1/receipts -H 'content-type: application/json' -d '{"quantity":5}'
-curl -X POST localhost:8080/stock/ABC-1/issues   -H 'content-type: application/json' -d '{"quantity":9}'   # 409: only 5 on hand
+curl -X POST localhost:8080/stock/ABC-1/reservations -H 'content-type: application/json' -d '{"quantity":3}'
+curl -X POST localhost:8080/stock/ABC-1/issues   -H 'content-type: application/json' -d '{"quantity":3}'   # 409: only 2 available
+curl -X POST localhost:8080/stock/ABC-1/releases -H 'content-type: application/json' -d '{"quantity":1}'
+curl localhost:8080/stock/ABC-1                                                                           # on hand, reserved, available
 ```
 
 ## Layout
@@ -52,7 +55,9 @@ curl -X POST localhost:8080/stock/ABC-1/issues   -H 'content-type: application/j
 
 ## Status
 
-Run 1 built the first feature: stock receipts and issues, with the rule "stock can never go negative". Results are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+Run 1 built the first feature: stock receipts and issues, with the rule "stock can never go negative". Run 2 added stock reservations: reserved units cannot be issued or reserved again. Results are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
+The schema lives in `db/init.sql`, which PostgreSQL runs only on an empty volume. After a schema change, recreate the database with `docker compose down -v`.
 
 ## License
 

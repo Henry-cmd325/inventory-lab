@@ -12,6 +12,7 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problemDetai
         var (status, title) = exception switch
         {
             InsufficientStockException => (StatusCodes.Status409Conflict, "Insufficient stock"),
+            ReservationExceededException => (StatusCodes.Status409Conflict, "Not enough reserved"),
             ConcurrencyConflictException => (StatusCodes.Status409Conflict, "Concurrent update"),
             DomainException => (StatusCodes.Status400BadRequest, "Business rule broken"),
             _ => (0, string.Empty),
