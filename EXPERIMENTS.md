@@ -38,6 +38,8 @@ One row per run, newest first. "Corrections" counts how many times a human had t
 7. **Paging totals.** `count(*) OVER ()` returns no row past the last page, so the store needs a second count query for an empty page. The paging section could show the pattern.
 8. **Docker Hub rate limit in the sandbox.** `postgres:17` returned 429 from Docker Hub; it was pulled from `mirror.gcr.io/library/postgres:17` and re-tagged locally. The `docker` skill's sandbox section does not mention this.
 
+**What changed in the factory.** Gaps 1, 2, 3, 5, 6, 7 and 8 went into the same v0.2.0 pull request (my-factory `aed45cf`), before the tag. Gap 4 needs a decision from Henry.
+
 **Conflict with `AGENTS.md`.** None any more: `vertical-slice` v0.2.0 uses FastSharp, as `AGENTS.md` asks.
 
 **Limits of this run.**
