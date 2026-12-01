@@ -1,3 +1,4 @@
+using FastSharp.Modules;
 using Inventory.Domain.Stock;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -6,10 +7,10 @@ namespace Inventory.Api.Features.Stock.GetStock;
 public sealed record GetStockResponse(string Sku, int OnHand, int Reserved, int Available);
 
 /// <summary>Reads the stock level of one SKU: on hand, reserved and available.</summary>
-public static class GetStock
+public sealed class GetStock : IEndpoint
 {
-    public static void Map(IEndpointRouteBuilder group) =>
-        group.MapGet("/{sku}", Handle).WithName(nameof(GetStock));
+    public static void Map(IEndpointRouteBuilder app) =>
+        app.MapGet("/{sku}", Handle).WithName(nameof(GetStock));
 
     internal static async Task<Results<Ok<GetStockResponse>, NotFound>> Handle(
         string sku, IGetStockStore store, CancellationToken ct)

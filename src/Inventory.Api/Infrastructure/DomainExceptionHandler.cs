@@ -1,4 +1,5 @@
 using Inventory.Domain;
+using Inventory.Domain.Purchasing;
 using Inventory.Domain.Stock;
 using Microsoft.AspNetCore.Diagnostics;
 
@@ -13,6 +14,8 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problemDetai
         {
             InsufficientStockException => (StatusCodes.Status409Conflict, "Insufficient stock"),
             ReservationExceededException => (StatusCodes.Status409Conflict, "Not enough reserved"),
+            PurchaseOrderNotOpenException => (StatusCodes.Status409Conflict, "Purchase order not open"),
+            OverReceiptException => (StatusCodes.Status409Conflict, "More than outstanding"),
             ConcurrencyConflictException => (StatusCodes.Status409Conflict, "Concurrent update"),
             DomainException => (StatusCodes.Status400BadRequest, "Business rule broken"),
             _ => (0, string.Empty),

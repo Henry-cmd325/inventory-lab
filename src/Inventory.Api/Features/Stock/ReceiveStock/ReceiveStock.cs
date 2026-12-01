@@ -1,3 +1,4 @@
+using FastSharp.Modules;
 using Inventory.Domain.Stock;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -8,10 +9,10 @@ public sealed record ReceiveStockRequest(int Quantity);
 public sealed record ReceiveStockResponse(string Sku, int OnHand);
 
 /// <summary>Goods arrive at the warehouse. Creates the stock item the first time a SKU is received.</summary>
-public static class ReceiveStock
+public sealed class ReceiveStock : IEndpoint
 {
-    public static void Map(IEndpointRouteBuilder group) =>
-        group.MapPost("/{sku}/receipts", Handle).WithName(nameof(ReceiveStock));
+    public static void Map(IEndpointRouteBuilder app) =>
+        app.MapPost("/{sku}/receipts", Handle).WithName(nameof(ReceiveStock));
 
     internal static async Task<Ok<ReceiveStockResponse>> Handle(
         string sku, ReceiveStockRequest request, IReceiveStockStore store, CancellationToken ct)
