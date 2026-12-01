@@ -20,6 +20,7 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Changed
 
+- The factory plugin is pinned to `v0.2.1` (FastSharp 1.0.0-beta.18 in the skills).
 - FastSharp 1.0.0-beta.18: `MapFastSharpEndpoints()` works under `WebApplicationFactory` and the generator no longer clashes with the test project, so both run 3 workarounds are removed.
 - Endpoints use FastSharp 1.0.0-beta.17: one endpoint group per area, slices implement `IEndpoint`, and `Program.cs` calls `MapFastSharpEndpoints`. The routes did not change.
 - `db/init.sql` became migration `0001_create_stock_items.sql`.
