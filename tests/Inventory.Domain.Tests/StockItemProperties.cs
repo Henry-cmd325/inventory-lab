@@ -262,14 +262,21 @@ public class StockItemProperties
 
     [Fact]
     public void Everything_available_can_be_reserved_and_everything_reserved_released() =>
-        Gen.Select(Gen.Int[1, Quantity.Max], Gen.Int[0, 1000]).Sample((available, reserved) =>
+        AvailableAndReserved.Sample(CheckReserveAllReleaseAll);
+
+    // On hand (available + reserved) stays within Quantity.Max, so "release everything reserved" is one valid movement.
+    private static readonly Gen<(int Available, int Reserved)> AvailableAndReserved =
+        Gen.Select(Gen.Int[1, Quantity.Max - 1000], Gen.Int[0, 1000]);
+
+    private static void CheckReserveAllReleaseAll((int Available, int Reserved) input)
         {
+            var (available, reserved) = input;
             var item = StockItem.Restore(AnySku, available + reserved, reserved);
             item.Reserve(Quantity.From(available));
             Assert.Equal(item.OnHand, item.Reserved);
             item.Release(Quantity.From(item.Reserved));
             Assert.Equal(0, item.Reserved);
-        });
+        }
 
     [Fact]
     public void Restore_rejects_reserved_outside_zero_to_on_hand() =>
