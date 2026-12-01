@@ -151,7 +151,7 @@ public class StockItemProperties
         Assert.Equal(0, item.OnHand);
     }
 
-    private enum Move { Receive, Issue, Reserve, Release }
+    private enum Move { Receive, Issue, Reserve, Release, StartCount, PostCount, CancelCount }
 
     private static readonly Gen<(Move Move, int Quantity)> AnyMove = Gen.Select(Gen.Enum<Move>(), Quantities);
 
@@ -162,16 +162,20 @@ public class StockItemProperties
             {
                 var item = StockItem.Restore(AnySku, startOnHand, startReserved);
                 long onHand = startOnHand, reserved = startReserved;
+                var counting = false;
 
                 foreach (var (move, quantity) in moves)
                 {
                     var valid = quantity is >= 1 and <= Quantity.Max;
                     var available = onHand - reserved;
-                    var expectedOk = valid && move switch
+                    var expectedOk = move switch
                     {
-                        Move.Receive => onHand + quantity <= StockItem.MaxOnHand,
-                        Move.Issue or Move.Reserve => quantity <= available,
-                        _ => quantity <= reserved,
+                        Move.Receive => valid && !counting && onHand + quantity <= StockItem.MaxOnHand,
+                        Move.Issue or Move.Reserve => valid && !counting && quantity <= available,
+                        Move.Release => valid && quantity <= reserved,
+                        Move.StartCount => !counting,
+                        Move.PostCount => counting && quantity >= 0 && quantity >= reserved,
+                        _ => counting,
                     };
 
                     if (expectedOk)
@@ -183,6 +187,9 @@ public class StockItemProperties
                             case Move.Issue: onHand -= quantity; break;
                             case Move.Reserve: reserved += quantity; break;
                             case Move.Release: reserved -= quantity; break;
+                            case Move.StartCount: counting = true; break;
+                            case Move.PostCount: onHand = quantity; counting = false; break;
+                            case Move.CancelCount: counting = false; break;
                         }
                     }
                     else
@@ -194,6 +201,7 @@ public class StockItemProperties
                     Assert.Equal(onHand, item.OnHand);
                     Assert.Equal(reserved, item.Reserved);
                     Assert.Equal(onHand - reserved, item.Available);
+                    Assert.Equal(counting, item.BeingCounted);
                 }
             });
 
@@ -314,6 +322,9 @@ public class StockItemProperties
             case Move.Issue: item.Issue(Quantity.From(quantity)); break;
             case Move.Reserve: item.Reserve(Quantity.From(quantity)); break;
             case Move.Release: item.Release(Quantity.From(quantity)); break;
+            case Move.StartCount: item.StartCount(); break;
+            case Move.PostCount: item.PostCount(CountedQuantity.From(quantity)); break;
+            case Move.CancelCount: item.CancelCount(); break;
         }
     }
 

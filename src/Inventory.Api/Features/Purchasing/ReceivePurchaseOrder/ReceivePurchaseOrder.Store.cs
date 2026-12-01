@@ -47,11 +47,11 @@ public sealed class ReceivePurchaseOrderStore(NpgsqlDataSource db) : IReceivePur
 
         var order = PurchaseOrder.Restore(id, Supplier.Parse(supplier), PurchaseOrderStatusText.Parse(status) ?? (PurchaseOrderStatus)(-1), lines);
 
-        await using var stockCommand = new NpgsqlCommand("SELECT on_hand, reserved, version FROM stock_items WHERE sku = $1", connection);
+        await using var stockCommand = new NpgsqlCommand("SELECT on_hand, reserved, version, being_counted FROM stock_items WHERE sku = $1", connection);
         stockCommand.Parameters.Add(new NpgsqlParameter<string> { TypedValue = sku.Value });
         await using var stockReader = await stockCommand.ExecuteReaderAsync(ct);
         return await stockReader.ReadAsync(ct)
-            ? new Loaded(order, orderVersion, StockItem.Restore(sku, stockReader.GetInt32(0), stockReader.GetInt32(1)), stockReader.GetInt32(2))
+            ? new Loaded(order, orderVersion, StockItem.Restore(sku, stockReader.GetInt32(0), stockReader.GetInt32(1), stockReader.GetBoolean(3)), stockReader.GetInt32(2))
             : new Loaded(order, orderVersion, StockItem.Create(sku), 0);
     }
 
