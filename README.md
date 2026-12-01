@@ -31,6 +31,7 @@ Only Docker is needed.
 | Goal | Command |
 | --- | --- |
 | Run the API on http://localhost:8080 | `docker compose up --build api` |
+| Apply new database migrations | `docker compose run --rm migrate` |
 | All tests (agent loop and PR tier) | `docker compose run --rm test` |
 | Mutation testing (domain) | `docker compose run --rm mutation` |
 | Stop and delete the data | `docker compose down -v` |
@@ -41,6 +42,14 @@ curl -X POST localhost:8080/stock/ABC-1/reservations -H 'content-type: applicati
 curl -X POST localhost:8080/stock/ABC-1/issues   -H 'content-type: application/json' -d '{"quantity":3}'   # 409: only 2 available
 curl -X POST localhost:8080/stock/ABC-1/releases -H 'content-type: application/json' -d '{"quantity":1}'
 curl localhost:8080/stock/ABC-1                                                                           # on hand, reserved, available
+
+# Purchase orders: goods arrive against an order and go on hand in the same step
+curl -X POST localhost:8080/purchase-orders -H 'content-type: application/json' \
+     -d '{"supplier":"Acme","lines":[{"sku":"ABC-1","quantity":10},{"sku":"XYZ-9","quantity":4}]}'   # 201, returns the id
+curl -X POST localhost:8080/purchase-orders/<id>/receipts -H 'content-type: application/json' -d '{"sku":"ABC-1","quantity":6}'
+curl -X POST localhost:8080/purchase-orders/<id>/receipts -H 'content-type: application/json' -d '{"sku":"ABC-1","quantity":5}'  # 409: only 4 outstanding
+curl -X POST localhost:8080/purchase-orders/<id>/cancellation
+curl 'localhost:8080/purchase-orders?status=open&page=1&size=20'
 ```
 
 ## Layout
@@ -50,14 +59,14 @@ curl localhost:8080/stock/ABC-1                                                 
 | `src/Inventory.Domain/` | The domain classes: the documentation of the business rules |
 | `src/Inventory.Api/Features/<Area>/<Slice>/` | One folder per use case: endpoint, handler and store |
 | `tests/` | Property-based domain tests, HTTP tests against PostgreSQL, architecture tests |
-| `db/init.sql` | Database schema |
+| `db/migrations/` | Database schema as forward-only SQL migrations, applied by the `migrate` service |
 | `.claude/settings.json` | Installs the factory skills as the `factory` plugin, pinned to a my-factory release tag |
 
 ## Status
 
-Run 1 built the first feature: stock receipts and issues, with the rule "stock can never go negative". Run 2 added stock reservations: reserved units cannot be issued or reserved again. Results are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+Run 1 built the first feature: stock receipts and issues, with the rule "stock can never go negative". Run 2 added stock reservations: reserved units cannot be issued or reserved again. Run 3 added purchase orders: goods are ordered from a supplier and received against the order, possibly in several deliveries, never more than ordered. Results are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
 
-The schema lives in `db/init.sql`, which PostgreSQL runs only on an empty volume. After a schema change, recreate the database with `docker compose down -v`.
+Schema changes are new files in `db/migrations/`; `docker compose up` applies the ones that have not run yet, so existing databases keep their data.
 
 ## License
 

@@ -6,6 +6,9 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Added
 
+- Purchase orders: `POST /purchase-orders`, `POST /purchase-orders/{id}/receipts`, `POST /purchase-orders/{id}/cancellation`, `GET /purchase-orders/{id}` and the paged `GET /purchase-orders?status=&page=&size=`. A receipt never brings more than the outstanding units, only open orders accept receipts, and received units go on hand in the same transaction.
+- Forward-only SQL migrations (`db/migrations/`) applied by a `migrate` Compose service.
+- Run 3 results in the experiment log.
 - Stock reservations: `POST /stock/{sku}/reservations`, `POST /stock/{sku}/releases` and `GET /stock/{sku}`. Reserved stock is between 0 and on hand; issues and reservations take only available stock.
 - Run 2 results in the experiment log.
 - Stock movements: `POST /stock/{sku}/receipts` and `POST /stock/{sku}/issues`. Stock can never go negative (domain guard, database constraint and optimistic concurrency).
@@ -17,4 +20,7 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Changed
 
+- Endpoints use FastSharp 1.0.0-beta.17: one endpoint group per area, slices implement `IEndpoint`, and `Program.cs` calls `MapFastSharpEndpoints`. The routes did not change.
+- `db/init.sql` became migration `0001_create_stock_items.sql`.
+- The factory plugin is pinned to `v0.2.0`.
 - `POST /stock/{sku}/issues` takes only available stock (on hand minus reserved).

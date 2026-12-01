@@ -1,4 +1,9 @@
 using FastSharp.Modules;
+using Inventory.Api.Features.Purchasing.CancelPurchaseOrder;
+using Inventory.Api.Features.Purchasing.CreatePurchaseOrder;
+using Inventory.Api.Features.Purchasing.GetPurchaseOrder;
+using Inventory.Api.Features.Purchasing.ListPurchaseOrders;
+using Inventory.Api.Features.Purchasing.ReceivePurchaseOrder;
 using Inventory.Api.Features.Stock.GetStock;
 using Inventory.Api.Features.Stock.IssueStock;
 using Inventory.Api.Features.Stock.ReceiveStock;
@@ -23,6 +28,11 @@ builder.Services.AddSingleton<IIssueStockStore, IssueStockStore>();
 builder.Services.AddSingleton<IReserveStockStore, ReserveStockStore>();
 builder.Services.AddSingleton<IReleaseStockStore, ReleaseStockStore>();
 builder.Services.AddSingleton<IGetStockStore, GetStockStore>();
+builder.Services.AddSingleton<ICreatePurchaseOrderStore, CreatePurchaseOrderStore>();
+builder.Services.AddSingleton<IReceivePurchaseOrderStore, ReceivePurchaseOrderStore>();
+builder.Services.AddSingleton<ICancelPurchaseOrderStore, CancelPurchaseOrderStore>();
+builder.Services.AddSingleton<IGetPurchaseOrderStore, GetPurchaseOrderStore>();
+builder.Services.AddSingleton<IListPurchaseOrdersStore, ListPurchaseOrdersStore>();
 
 var app = builder.Build();
 

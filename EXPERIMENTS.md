@@ -4,8 +4,48 @@ One row per run, newest first. "Corrections" counts how many times a human had t
 
 | Date | Run | Agent | Factory version | Feature | AOT build | Tests | Mutation score | Time to green | Corrections | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-01 | 3 | Claude Code (cloud session; the same session updated the skills just before) | my-factory `b1056bc` (v0.2.0 candidate, [my-factory#4](https://github.com/Henry-cmd325/my-factory/pull/4)); plugin did not load | Purchase orders: new `PurchaseOrder` aggregate, 5 slices (create, receive, cancel, get, paged list); a receipt updates the order and the stock in one transaction. Also: stock slices moved to FastSharp, `init.sql` moved to migrations | Yes: 0 warnings, 13.3 MB binary, 40 MB image, about 11 MiB RAM | 111 pass (57 domain, 51 API, 3 architecture), about 3 s of test time in Docker | 100% on the domain (137 of 137 killed); 97.1% (134 of 138) on the first run | 7 min to all tests green, 11 min to 100% mutation | 0 | Two FastSharp problems found. See [Run 3 notes](#run-3-notes). |
 | 2026-11-30 | 2 | Claude Code (cloud session, new session that did not write the skills) | v0.1.0 (read from the tag; the plugin did not load, see notes) | Stock reservations: `ReserveStock`, `ReleaseStock` and `GetStock` slices; rules "reserved is between 0 and on hand", "only available stock can be issued or reserved", "only reserved stock can be released" | Yes: 0 warnings, 12.7 MB binary, 39.1 MB image, about 0.26 s to first response, about 10.5 MiB RAM | 70 pass (41 domain, 26 API, 3 architecture) | 100% on the domain (59 of 59), on the first run | about 4 min (first full green run), about 5 min to mutation result | 0 | First compile, first test run and first mutation run were all green. See [Run 2 notes](#run-2-notes). |
 | 2026-11-27 | 1 | Claude Code (cloud session) | 70de404, updated to 1212bcc during the run | Stock movements: `ReceiveStock` and `IssueStock` slices, rule "stock can never go negative" | Yes: 0 warnings, 12.5 MB binary, 38.8 MB image, about 0.4 s to first response, about 11 MiB RAM | 44 pass (30 domain, 11 API, 3 architecture), 12 s in Docker | 100% on the domain (32 of 32); 80.6% on the first correctly wired run | 16 min | 0 | Same session wrote the skills and the code. See [Run 1 notes](#run-1-notes). |
+
+## Run 3 notes
+
+**Goal.** Check factory v0.2.0: FastSharp instead of hand-written route groups, forward-only migrations, query slices and paging, and the rules added after run 2. Run 2 suggested a feature that needs a new aggregate.
+
+**Requirement chosen.** Purchase orders. A buyer places an order with a supplier for 1 to 50 SKUs. Goods arrive against the order, possibly in several deliveries; each receipt is recorded on its line **and** puts the units on hand in stock, in one step. Rules: a SKU appears on at most one line; a receipt brings at most the outstanding units of its line; only SKUs on the order can be received; only an open order accepts receipts or a cancellation; the order becomes "received" when every line is complete, and only then; a cancelled order keeps what already arrived. Endpoints: `POST /purchase-orders`, `POST /purchase-orders/{id}/receipts`, `POST /purchase-orders/{id}/cancellation`, `GET /purchase-orders/{id}`, `GET /purchase-orders?status=&page=&size=`.
+
+**How the skills were loaded.** The `factory` plugin did **not** load: the session's skill list had no `factory:*` skills (the session starts in the parent folder of all repositories, and tag `v0.2.0` did not exist yet because only Henry can create tags). The skills were read from my-factory at commit `b1056bc`, the head of the v0.2.0 pull request. `.claude/settings.json` now pins `v0.2.0`, and `AGENTS.md` says where to read the skills when the plugin is missing.
+
+**Timeline (UTC).** 14:50 start (existing 70 tests). 14:52 stock slices on FastSharp, migrations in place, 70 tests green. 14:53 AOT image clean with FastSharp. 14:55 domain and properties green on the first run. 14:57 all 111 tests green on the first run. 14:58 Native AOT image built and answered real requests. 15:00 mutation 97.1%. 15:01 mutation 100%.
+
+**Where the skills helped.**
+
+- The new `vertical-slice` sections were followed directly: one `PurchasingGroup`, slices as `IEndpoint`, query slices (the list reads straight into a summary, `GetPurchaseOrder` restores the aggregate), project-owned `PageRequest` and `Page<T>`, and every closed generic type in `AppJsonContext`. FastSharp's diagnostics never fired.
+- The status-code table settled 400, 404 and 409 for every new error without guessing, except one case (gap 4 below).
+- "Parse every input first" decided that `{id}` is a `string` parsed by `PurchaseOrderId.Parse`, so a malformed id answers 400, not 404.
+- The migration recipe worked as written: `0002` applied on a database created by the old `init.sql`, and running `migrate` twice applied nothing the second time.
+- The model-based HTTP property for the new area checked stock on hand after every request, so the "one transaction for two aggregates" store is covered by the property, the concurrency test and the examples.
+- Mutation testing found 4 survivors on the first run; all were real test gaps or an equivalent mutant (`Guid.ToString("D")` is the same as `ToString("")`; the code was simplified). The skill's "assert the message" rule was missed once (the message of "receive on a closed order").
+
+**Where the skills were wrong, unclear or missing.**
+
+1. **`MapFastSharpEndpoints()` with no argument breaks the HTTP tests.** It maps the *entry assembly*, and under `WebApplicationFactory` the entry assembly is the test host, so every API test failed with "FastSharp requires source-generated endpoint metadata for assembly 'Inventory.Api.Tests'". Fix: `app.MapFastSharpEndpoints(typeof(Program).Assembly)`. The `vertical-slice` skill and the FastSharp README both show the no-argument call.
+2. **FastSharp's generator also runs in the test project.** The analyzer flows to `Inventory.Api.Tests` through the project reference and emits a second internal `FastSharpAssemblyRegistry`. Because the API has `InternalsVisibleTo` for the tests, the compiler reports CS0436, which is an error with `TreatWarningsAsErrors`. Workaround: an MSBuild target in the test project removes the FastSharp analyzer. The real fix belongs in FastSharp (emit nothing for an assembly without groups or endpoints, or give the type a per-assembly name).
+3. **No rule for one command that changes two aggregates.** A receipt changes the order and the stock item. The agent loaded both in one store, called the order's guard first and the stock's second, and saved both in one transaction with a version check on each. The skills say nothing about this, nor about which guard runs first (it decides which 409 the client sees).
+4. **The 400 vs 409 question is ambiguous for "SKU not on this order".** The order's lines never change, so this request can never succeed against this order, but the skill's question ("would the same request succeed against a different stored state?") says 409. The agent followed the skill (409, `SkuNotOnOrderException`). The rule should say whether "different stored state" means the same resource or any resource.
+5. **No place for types shared by an area.** All four order endpoints answer with the same order view. `vertical-slice` forbids `DTOs` folders and the architecture test forbids one slice using another's namespace. The agent put `PurchaseOrderView` in the area's namespace, next to `PurchasingGroup`, which the architecture test allows. The FastSharp docs show a `Shared/` folder for this; the skill should pick one.
+6. **Moving an existing project from `init.sql` to migrations** needs `0001` to be safe on a database the old `init.sql` created (`IF NOT EXISTS`). The skill only covers new projects.
+7. **Paging totals.** `count(*) OVER ()` returns no row past the last page, so the store needs a second count query for an empty page. The paging section could show the pattern.
+8. **Docker Hub rate limit in the sandbox.** `postgres:17` returned 429 from Docker Hub; it was pulled from `mirror.gcr.io/library/postgres:17` and re-tagged locally. The `docker` skill's sandbox section does not mention this.
+
+**Conflict with `AGENTS.md`.** None any more: `vertical-slice` v0.2.0 uses FastSharp, as `AGENTS.md` asks.
+
+**Limits of this run.**
+
+- The same session updated the skills and then built the feature, as in run 1, so it knew more than the skills say. Run 4 should be a fresh session again.
+- Built from the PR head `b1056bc`, not from the published tag.
+- Docker workarounds as in run 2 (start `dockerd`, `--network host`, SDK image re-tagged with the proxy CA), plus the Docker Hub mirror. Checks ran with `docker run` equivalents of the Compose services; `docker compose config` validates the committed file.
+- Mutation testing still covers the domain project only; the two-aggregate store is covered by HTTP tests but not mutated.
 
 ## Run 2 notes
 
