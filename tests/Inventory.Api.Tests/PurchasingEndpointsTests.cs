@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Inventory.Api.Tests;
 
+// Runs one class at a time with the other tests that create purchase orders: the list tests assert totals over all orders.
+[Collection(PurchaseOrderWriters.Name)]
 public class PurchasingEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private readonly HttpClient client = factory.CreateClient();
