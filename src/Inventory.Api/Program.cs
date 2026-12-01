@@ -1,5 +1,8 @@
+using Inventory.Api.Features.Stock.GetStock;
 using Inventory.Api.Features.Stock.IssueStock;
 using Inventory.Api.Features.Stock.ReceiveStock;
+using Inventory.Api.Features.Stock.ReleaseStock;
+using Inventory.Api.Features.Stock.ReserveStock;
 using Inventory.Api.Infrastructure;
 using Npgsql;
 
@@ -16,6 +19,9 @@ builder.Services.AddSingleton(_ => new NpgsqlSlimDataSourceBuilder(connectionStr
 // One line per slice: stores.
 builder.Services.AddSingleton<IReceiveStockStore, ReceiveStockStore>();
 builder.Services.AddSingleton<IIssueStockStore, IssueStockStore>();
+builder.Services.AddSingleton<IReserveStockStore, ReserveStockStore>();
+builder.Services.AddSingleton<IReleaseStockStore, ReleaseStockStore>();
+builder.Services.AddSingleton<IGetStockStore, GetStockStore>();
 
 var app = builder.Build();
 
@@ -25,6 +31,9 @@ app.UseExceptionHandler();
 var stock = app.MapGroup("/stock").WithTags("Stock");
 ReceiveStock.Map(stock);
 IssueStock.Map(stock);
+ReserveStock.Map(stock);
+ReleaseStock.Map(stock);
+GetStock.Map(stock);
 
 app.MapGet("/health", () => TypedResults.Ok("ok"));
 

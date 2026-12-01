@@ -151,6 +151,172 @@ public class StockItemProperties
         Assert.Equal(0, item.OnHand);
     }
 
+    private enum Move { Receive, Issue, Reserve, Release }
+
+    private static readonly Gen<(Move Move, int Quantity)> AnyMove = Gen.Select(Gen.Enum<Move>(), Quantities);
+
+    [Fact]
+    public void Reserved_stays_between_zero_and_on_hand_and_matches_a_simple_model() =>
+        Gen.Select(Gen.Int[0, 100], Gen.Int[0, 100], AnyMove.Array[0, 80]).Where((onHand, reserved, _) => reserved <= onHand)
+            .Sample((startOnHand, startReserved, moves) =>
+            {
+                var item = StockItem.Restore(AnySku, startOnHand, startReserved);
+                long onHand = startOnHand, reserved = startReserved;
+
+                foreach (var (move, quantity) in moves)
+                {
+                    var valid = quantity is >= 1 and <= Quantity.Max;
+                    var available = onHand - reserved;
+                    var expectedOk = valid && move switch
+                    {
+                        Move.Receive => onHand + quantity <= StockItem.MaxOnHand,
+                        Move.Issue or Move.Reserve => quantity <= available,
+                        _ => quantity <= reserved,
+                    };
+
+                    if (expectedOk)
+                    {
+                        ApplyMove(item, move, quantity);
+                        switch (move)
+                        {
+                            case Move.Receive: onHand += quantity; break;
+                            case Move.Issue: onHand -= quantity; break;
+                            case Move.Reserve: reserved += quantity; break;
+                            case Move.Release: reserved -= quantity; break;
+                        }
+                    }
+                    else
+                    {
+                        Assert.ThrowsAny<DomainException>(() => ApplyMove(item, move, quantity));
+                    }
+
+                    Assert.InRange(item.Reserved, 0, item.OnHand);
+                    Assert.Equal(onHand, item.OnHand);
+                    Assert.Equal(reserved, item.Reserved);
+                    Assert.Equal(onHand - reserved, item.Available);
+                }
+            });
+
+    [Fact]
+    public void A_rejected_move_changes_neither_on_hand_nor_reserved() =>
+        Gen.Select(Gen.Int[0, 1000], Gen.Int[0, 1000], AnyMove).Where((onHand, reserved, _) => reserved <= onHand)
+            .Sample((onHand, reserved, move) =>
+            {
+                var item = StockItem.Restore(AnySku, onHand, reserved);
+                try
+                {
+                    ApplyMove(item, move.Move, move.Quantity);
+                }
+                catch (DomainException)
+                {
+                    Assert.Equal(onHand, item.OnHand);
+                    Assert.Equal(reserved, item.Reserved);
+                }
+            });
+
+    [Fact]
+    public void Reserved_units_cannot_be_issued_or_reserved_again() =>
+        Gen.Select(Gen.Int[1, 1000], Gen.Int[0, 1000], Gen.Int[1, 1000])
+            .Where((reserved, free, extra) => free + extra <= Quantity.Max)
+            .Sample((reserved, free, extra) =>
+            {
+                var item = StockItem.Restore(AnySku, reserved + free, reserved);
+                var requested = free + extra;
+                var expected = $"only {free} available ({reserved + free} on hand, {reserved} reserved).";
+
+                var issue = Assert.Throws<InsufficientStockException>(() => item.Issue(Quantity.From(requested)));
+                Assert.Equal($"Cannot issue {requested} of SKU-1: {expected}", issue.Message);
+                Assert.Equal(reserved, issue.Reserved);
+                Assert.Equal(reserved + free, issue.OnHand);
+                Assert.Equal(requested, issue.Requested);
+
+                var reserve = Assert.Throws<InsufficientStockException>(() => item.Reserve(Quantity.From(requested)));
+                Assert.Equal($"Cannot reserve {requested} of SKU-1: {expected}", reserve.Message);
+                Assert.Equal(AnySku, reserve.Sku);
+            });
+
+    [Fact]
+    public void Releasing_more_than_reserved_fails_with_reservation_exceeded() =>
+        Gen.Select(Gen.Int[0, 1000], Gen.Int[1, 1000]).Sample((reserved, extra) =>
+        {
+            var item = StockItem.Restore(AnySku, reserved + 5, reserved);
+            var error = Assert.Throws<ReservationExceededException>(() => item.Release(Quantity.From(reserved + extra)));
+            Assert.Equal($"Cannot release {reserved + extra} of SKU-1: only {reserved} reserved.", error.Message);
+            Assert.Equal(reserved + extra, error.Requested);
+            Assert.Equal(reserved, error.Reserved);
+            Assert.Equal(AnySku, error.Sku);
+        });
+
+    [Fact]
+    public void Reserving_then_releasing_the_same_quantity_returns_to_the_start() =>
+        Gen.Select(Gen.Int[0, 10_000], Gen.Int[1, Quantity.Max]).Sample((reserved, quantity) =>
+        {
+            var item = StockItem.Restore(AnySku, reserved + quantity, reserved);
+            item.Reserve(Quantity.From(quantity));
+            Assert.Equal(reserved + quantity, item.Reserved);
+            Assert.Equal(0, item.Available);
+            item.Release(Quantity.From(quantity));
+            Assert.Equal(reserved, item.Reserved);
+            Assert.Equal(quantity, item.Available);
+        });
+
+    [Fact]
+    public void Everything_available_can_be_reserved_and_everything_reserved_released() =>
+        AvailableAndReserved.Sample(CheckReserveAllReleaseAll);
+
+    // On hand (available + reserved) stays within Quantity.Max, so "release everything reserved" is one valid movement.
+    private static readonly Gen<(int Available, int Reserved)> AvailableAndReserved =
+        Gen.Select(Gen.Int[1, Quantity.Max - 1000], Gen.Int[0, 1000]);
+
+    private static void CheckReserveAllReleaseAll((int Available, int Reserved) input)
+        {
+            var (available, reserved) = input;
+            var item = StockItem.Restore(AnySku, available + reserved, reserved);
+            item.Reserve(Quantity.From(available));
+            Assert.Equal(item.OnHand, item.Reserved);
+            item.Release(Quantity.From(item.Reserved));
+            Assert.Equal(0, item.Reserved);
+        }
+
+    [Fact]
+    public void Restore_rejects_reserved_outside_zero_to_on_hand() =>
+        Gen.Select(Gen.Int[0, 1000], Gen.Int).Sample((onHand, reserved) =>
+        {
+            if (reserved < 0 || reserved > onHand)
+            {
+                var error = Assert.Throws<DomainException>(() => StockItem.Restore(AnySku, onHand, reserved));
+                Assert.Equal($"Reserved stock of SKU-1 must be between 0 and {onHand} on hand (was {reserved}).", error.Message);
+            }
+            else
+            {
+                var item = StockItem.Restore(AnySku, onHand, reserved);
+                Assert.Equal(reserved, item.Reserved);
+                Assert.Equal(onHand - reserved, item.Available);
+            }
+        });
+
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(5, 5)]
+    [InlineData(0, 0)]
+    public void Restore_accepts_the_edges_of_reserved(int onHand, int reserved) =>
+        Assert.Equal(reserved, StockItem.Restore(AnySku, onHand, reserved).Reserved);
+
+    [Fact]
+    public void A_new_item_has_nothing_reserved() =>
+        Assert.Equal(0, StockItem.Create(AnySku).Reserved);
+
+    private static void ApplyMove(StockItem item, Move move, int quantity)
+    {
+        switch (move)
+        {
+            case Move.Receive: item.Receive(Quantity.From(quantity)); break;
+            case Move.Issue: item.Issue(Quantity.From(quantity)); break;
+            case Move.Reserve: item.Reserve(Quantity.From(quantity)); break;
+            case Move.Release: item.Release(Quantity.From(quantity)); break;
+        }
+    }
+
     private static void Apply(StockItem item, Op op, int quantity)
     {
         if (op == Op.Receive)
