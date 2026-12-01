@@ -84,12 +84,15 @@ public class PurchasingEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
     }
 
     [Fact]
-    public async Task Receiving_a_sku_that_is_not_on_the_order_answers_409()
+    public async Task Receiving_a_sku_that_is_not_on_the_order_answers_400_even_when_the_order_is_closed()
     {
         var order = await Create(ApiFactory.NewSku(), 3);
         var other = ApiFactory.NewSku();
 
-        await AssertProblem(await ReceiveAsync(order.Id, other, 1), HttpStatusCode.Conflict, "SKU not on order",
+        await AssertProblem(await ReceiveAsync(order.Id, other, 1), HttpStatusCode.BadRequest, "Business rule broken",
+            $"Purchase order {order.Id} has no line for {other}.");
+        (await client.PostAsync($"/purchase-orders/{order.Id}/cancellation", null, Ct)).EnsureSuccessStatusCode();
+        await AssertProblem(await ReceiveAsync(order.Id, other, 1), HttpStatusCode.BadRequest, "Business rule broken",
             $"Purchase order {order.Id} has no line for {other}.");
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/stock/{other}", Ct)).StatusCode);
     }
@@ -260,8 +263,8 @@ public class PurchasingEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
                 default:
                     var sku = line < lineCount ? skus[line] : stranger;
                     response = ReceiveAsync(order.Id, sku, quantity).GetAwaiter().GetResult();
-                    if (quantity < 1) expected = HttpStatusCode.BadRequest;
-                    else if (status != "open" || line >= lineCount || quantity > ordered[line] - received[line]) expected = HttpStatusCode.Conflict;
+                    if (quantity < 1 || line >= lineCount) expected = HttpStatusCode.BadRequest;
+                    else if (status != "open" || quantity > ordered[line] - received[line]) expected = HttpStatusCode.Conflict;
                     else
                     {
                         expected = HttpStatusCode.OK;

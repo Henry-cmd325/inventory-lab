@@ -16,7 +16,6 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problemDetai
             ReservationExceededException => (StatusCodes.Status409Conflict, "Not enough reserved"),
             PurchaseOrderNotOpenException => (StatusCodes.Status409Conflict, "Purchase order not open"),
             OverReceiptException => (StatusCodes.Status409Conflict, "More than outstanding"),
-            SkuNotOnOrderException => (StatusCodes.Status409Conflict, "SKU not on order"),
             ConcurrencyConflictException => (StatusCodes.Status409Conflict, "Concurrent update"),
             DomainException => (StatusCodes.Status400BadRequest, "Business rule broken"),
             _ => (0, string.Empty),

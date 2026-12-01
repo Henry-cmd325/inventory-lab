@@ -9,7 +9,7 @@ namespace Inventory.Domain.Purchasing;
 /// <item>An order has between 1 and <see cref="MaxLines"/> lines, and each SKU appears on at most one line.</item>
 /// <item>Each line orders a valid <see cref="Quantity"/>: between 1 and <see cref="Quantity.Max"/> units.</item>
 /// <item>Received units of a line are never negative and never more than ordered: a receipt can bring at most the outstanding units.</item>
-/// <item>Only SKUs on the order can be received against it.</item>
+/// <item>Only SKUs on the order can be received against it. Naming another SKU is a bad request (400), even on a closed order.</item>
 /// <item>Only an open order accepts receipts or a cancellation.</item>
 /// <item>An order becomes received when every line is received in full, and only then.</item>
 /// <item>A cancelled order keeps what was already received; its outstanding units are no longer expected.</item>
@@ -85,12 +85,14 @@ public sealed class PurchaseOrder
     /// <summary>A delivery arrives: the line of <paramref name="sku"/> receives <paramref name="quantity"/> more units. When nothing is outstanding any more, the order is received.</summary>
     public void Receive(Sku sku, Quantity quantity)
     {
-        EnsureOpen("receive goods on");
+        // A SKU that is not on the order is a bad request whatever the order's state (lines never change): check it first.
         var index = lines.FindIndex(l => l.Sku == sku);
         if (index < 0)
         {
-            throw new SkuNotOnOrderException(Id, sku);
+            throw new DomainException($"Purchase order {Id} has no line for {sku}.");
         }
+
+        EnsureOpen("receive goods on");
 
         var line = lines[index];
         if (quantity.Value > line.Outstanding)

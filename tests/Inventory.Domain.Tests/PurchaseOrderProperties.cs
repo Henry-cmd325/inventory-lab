@@ -56,15 +56,15 @@ public class PurchaseOrderProperties
                 else if (qty is >= 1 and <= Quantity.Max)
                 {
                     var quantity = Quantity.From(qty);
-                    if (status != PurchaseOrderStatus.Open)
+                    if (!ordered.ContainsKey(sku))
+                    {
+                        var ex = Assert.Throws<DomainException>(() => order.Receive(sku, quantity));
+                        Assert.Equal($"Purchase order {AnyId} has no line for {sku}.", ex.Message);
+                    }
+                    else if (status != PurchaseOrderStatus.Open)
                     {
                         var ex = Assert.Throws<PurchaseOrderNotOpenException>(() => order.Receive(sku, quantity));
                         Assert.Equal($"Cannot receive goods on purchase order {AnyId}: it is {status.ToString().ToLowerInvariant()}.", ex.Message);
-                    }
-                    else if (!ordered.ContainsKey(sku))
-                    {
-                        var ex = Assert.Throws<SkuNotOnOrderException>(() => order.Receive(sku, quantity));
-                        Assert.Equal($"Purchase order {AnyId} has no line for {sku}.", ex.Message);
                     }
                     else if (qty > ordered[sku] - received[sku])
                     {
