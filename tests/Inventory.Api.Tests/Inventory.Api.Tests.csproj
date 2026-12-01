@@ -6,12 +6,4 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Inventory.Api/Inventory.Api.csproj" />
   </ItemGroup>
-  <!-- Workaround for FastSharp 1.0.0-beta.17: its generator also runs in this project (it has no endpoints)
-       and emits a second internal FastSharpAssemblyRegistry, which clashes (CS0436) with the API's one
-       because the API has InternalsVisibleTo for this project. -->
-  <Target Name="RemoveFastSharpGenerator" AfterTargets="ResolveTargetingPackAssets;ResolveLockFileAnalyzers" BeforeTargets="CoreCompile">
-    <ItemGroup>
-      <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'FastSharp.Generators'" />
-    </ItemGroup>
-  </Target>
 </Project>
