@@ -40,6 +40,8 @@ One row per run, newest first. "Corrections" counts how many times a human had t
 
 **What changed in the factory.** Gaps 1, 2, 3, 5, 6, 7 and 8 went into the same v0.2.0 pull request (my-factory `aed45cf`), before the tag. Gap 4 was decided by Henry (400) and also went into v0.2.0.
 
+**Follow-up.** FastSharp 1.0.0-beta.18 (FastSharp PR #49) fixes gaps 1 and 2; the workarounds were removed and all 111 tests and the Native AOT publish passed again.
+
 **Conflict with `AGENTS.md`.** None any more: `vertical-slice` v0.2.0 uses FastSharp, as `AGENTS.md` asks.
 
 **Limits of this run.**

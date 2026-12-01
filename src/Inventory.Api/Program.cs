@@ -37,8 +37,7 @@ builder.Services.AddSingleton<IListPurchaseOrdersStore, ListPurchaseOrdersStore>
 var app = builder.Build();
 
 app.UseExceptionHandler();
-// Name the assembly: with no argument FastSharp maps the entry assembly, which is the test host under WebApplicationFactory.
-app.MapFastSharpEndpoints(typeof(Program).Assembly);
+app.MapFastSharpEndpoints();
 
 app.Run();
 
