@@ -1,5 +1,6 @@
 # Everything runs here: the app, the database and the checks.
 #   docker compose up --build api        run the API on http://localhost:8080
+#   docker compose run --rm migrate      apply new database migrations
 #   docker compose run --rm test         all tests (agent loop and PR tier)
 #   docker compose run --rm mutation     Stryker.NET on the domain
 #   docker compose down -v               stop and delete the data
@@ -14,8 +15,8 @@ x-sdk: &sdk
     ConnectionStrings__Inventory: Host=db;Database=inventory;Username=inventory;Password=inventory
     DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   depends_on:
-    db:
-      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
 
 services:
   db:
@@ -24,13 +25,27 @@ services:
       POSTGRES_DB: inventory
       POSTGRES_USER: inventory
       POSTGRES_PASSWORD: inventory
-    volumes:
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U inventory -d inventory"]
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Applies db/migrations/*.sql that have not run yet, then exits.
+  migrate:
+    image: postgres:17
+    environment:
+      PGHOST: db
+      PGUSER: inventory
+      PGPASSWORD: inventory
+      PGDATABASE: inventory
+    volumes:
+      - ./db/migrations:/migrations:ro
+      - ./db/migrate.sh:/migrate.sh:ro
+    entrypoint: ["sh", "/migrate.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
 
   api:
     build: .
@@ -39,8 +54,8 @@ services:
     environment:
       ConnectionStrings__Inventory: Host=db;Database=inventory;Username=inventory;Password=inventory
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   test:
     <<: *sdk

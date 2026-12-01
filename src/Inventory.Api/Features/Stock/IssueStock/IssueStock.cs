@@ -1,3 +1,4 @@
+using FastSharp.Modules;
 using Inventory.Domain.Stock;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -8,10 +9,10 @@ public sealed record IssueStockRequest(int Quantity);
 public sealed record IssueStockResponse(string Sku, int OnHand);
 
 /// <summary>Goods leave the warehouse. Stock on hand can never go negative (the domain enforces it).</summary>
-public static class IssueStock
+public sealed class IssueStock : IEndpoint
 {
-    public static void Map(IEndpointRouteBuilder group) =>
-        group.MapPost("/{sku}/issues", Handle).WithName(nameof(IssueStock));
+    public static void Map(IEndpointRouteBuilder app) =>
+        app.MapPost("/{sku}/issues", Handle).WithName(nameof(IssueStock));
 
     internal static async Task<Results<Ok<IssueStockResponse>, NotFound>> Handle(
         string sku, IssueStockRequest request, IIssueStockStore store, CancellationToken ct)

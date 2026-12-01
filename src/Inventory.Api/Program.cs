@@ -1,3 +1,4 @@
+using FastSharp.Modules;
 using Inventory.Api.Features.Stock.GetStock;
 using Inventory.Api.Features.Stock.IssueStock;
 using Inventory.Api.Features.Stock.ReceiveStock;
@@ -16,7 +17,7 @@ var connectionString = builder.Configuration.GetConnectionString("Inventory")
     ?? throw new InvalidOperationException("Missing connection string 'ConnectionStrings:Inventory'.");
 builder.Services.AddSingleton(_ => new NpgsqlSlimDataSourceBuilder(connectionString).Build());
 
-// One line per slice: stores.
+// One line per slice: stores. Endpoints are mapped by FastSharp from their namespaces.
 builder.Services.AddSingleton<IReceiveStockStore, ReceiveStockStore>();
 builder.Services.AddSingleton<IIssueStockStore, IssueStockStore>();
 builder.Services.AddSingleton<IReserveStockStore, ReserveStockStore>();
@@ -26,16 +27,8 @@ builder.Services.AddSingleton<IGetStockStore, GetStockStore>();
 var app = builder.Build();
 
 app.UseExceptionHandler();
-
-// One route group per area, one line per slice.
-var stock = app.MapGroup("/stock").WithTags("Stock");
-ReceiveStock.Map(stock);
-IssueStock.Map(stock);
-ReserveStock.Map(stock);
-ReleaseStock.Map(stock);
-GetStock.Map(stock);
-
-app.MapGet("/health", () => TypedResults.Ok("ok"));
+// Name the assembly: with no argument FastSharp maps the entry assembly, which is the test host under WebApplicationFactory.
+app.MapFastSharpEndpoints(typeof(Program).Assembly);
 
 app.Run();
 

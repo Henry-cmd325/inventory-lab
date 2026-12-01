@@ -1,3 +1,4 @@
+-- 0001: stock items (runs 1 and 2). Was db/init.sql; IF NOT EXISTS keeps it safe on databases that init.sql created.
 -- Schema for inventory-lab. The domain classes are the source of truth;
 -- constraints here repeat critical rules as defense in depth.
 CREATE TABLE IF NOT EXISTS stock_items (
