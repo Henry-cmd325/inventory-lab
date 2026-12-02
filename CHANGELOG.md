@@ -6,6 +6,9 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Added
 
+- Stock adjustments: `POST /stock-adjustments`, `POST /stock-adjustments/{id}/reversal`, `GET /stock-adjustments/{id}` and the paged `GET /stock-adjustments?sku=&reason=&status=&page=&size=`. Damaged, expired and lost units are written off (only available stock), found units are added; an adjustment can be reversed once; nothing is adjusted while the SKU is counted. Stock and adjustment change in one transaction.
+- Migration `0004_create_stock_adjustments.sql`.
+- Run 5 results in the experiment log.
 - Cycle counts: `POST /stock-counts`, `POST /stock-counts/{id}/result`, `POST /stock-counts/{id}/posting`, `POST /stock-counts/{id}/cancellation`, `GET /stock-counts/{id}` and the paged `GET /stock-counts?status=&sku=&page=&size=`. One count per SKU at a time; posting sets stock on hand to the counted units, which must cover what is reserved, in one transaction with the count.
 - Migration `0003_create_stock_counts.sql`.
 - Run 4 results in the experiment log.

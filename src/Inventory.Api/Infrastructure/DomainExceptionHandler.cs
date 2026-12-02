@@ -1,4 +1,5 @@
 using Inventory.Domain;
+using Inventory.Domain.Adjusting;
 using Inventory.Domain.Counting;
 using Inventory.Domain.Purchasing;
 using Inventory.Domain.Stock;
@@ -22,6 +23,8 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problemDetai
             CountBelowReservedException => (StatusCodes.Status409Conflict, "Count below reserved"),
             StockCountNotOpenException => (StatusCodes.Status409Conflict, "Stock count not open"),
             CountNotRecordedException => (StatusCodes.Status409Conflict, "Count not recorded"),
+            AdjustmentAlreadyReversedException => (StatusCodes.Status409Conflict, "Adjustment already reversed"),
+            OnHandLimitExceededException => (StatusCodes.Status409Conflict, "On hand limit exceeded"),
             ConcurrencyConflictException => (StatusCodes.Status409Conflict, "Concurrent update"),
             DomainException => (StatusCodes.Status400BadRequest, "Business rule broken"),
             _ => (0, string.Empty),
