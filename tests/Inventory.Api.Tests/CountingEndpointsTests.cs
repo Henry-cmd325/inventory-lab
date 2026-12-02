@@ -10,6 +10,7 @@ using Inventory.Api.Features.Purchasing.CreatePurchaseOrder;
 using Inventory.Api.Features.Purchasing.ReceivePurchaseOrder;
 using Inventory.Api.Features.Stock.GetStock;
 using Inventory.Api.Infrastructure;
+using Inventory.Api.Tests.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Inventory.Api.Tests;
@@ -259,92 +260,67 @@ public class CountingEndpointsTests(ApiFactory factory) : IClassFixture<ApiFacto
 
     private static readonly Gen<(Command Command, int Quantity)> Step = Gen.Select(Gen.Enum<Command>(), Gen.Int[-1, 12]);
 
-    /// <summary>One SKU; stock commands and count commands interleave. The model is on hand, reserved and the current count.</summary>
+    /// <summary>One SKU; stock commands and count commands interleave. The models are the SKU's stock and its latest count.</summary>
     private void CheckAgainstModel((Command Command, int Quantity)[] steps)
     {
         var sku = ApiFactory.NewSku();
-        int onHand = 0, reserved = 0;
-        var exists = false;
-        Guid? countId = null;          // the latest count, open or closed
-        var countStatus = "none";
-        int expectedOnHand = 0;
-        int? counted = null;
+        var stock = new StockModel(sku);
+        var count = new StockCountModel(stock);
 
         foreach (var (command, quantity) in steps)
         {
             HttpResponseMessage response;
             HttpStatusCode expected;
-            var open = countStatus == "open";
+            var countPath = $"/stock-counts/{count.Id ?? Guid.NewGuid()}";
             switch (command)
             {
                 case Command.Receive or Command.Issue or Command.Reserve or Command.Release:
                     var path = command switch { Command.Receive => "receipts", Command.Issue => "issues", Command.Reserve => "reservations", _ => "releases" };
                     response = MoveAsync(sku, path, quantity).GetAwaiter().GetResult();
-                    if (quantity < 1) expected = HttpStatusCode.BadRequest;
-                    else if (command != Command.Receive && !exists) expected = HttpStatusCode.NotFound;
-                    else if (command != Command.Release && open) expected = HttpStatusCode.Conflict;
-                    else if (command is Command.Issue or Command.Reserve && quantity > onHand - reserved) expected = HttpStatusCode.Conflict;
-                    else if (command == Command.Release && quantity > reserved) expected = HttpStatusCode.Conflict;
-                    else expected = HttpStatusCode.OK;
-
-                    if (expected == HttpStatusCode.OK)
+                    expected = command switch
                     {
-                        exists = true;
-                        switch (command)
-                        {
-                            case Command.Receive: onHand += quantity; break;
-                            case Command.Issue: onHand -= quantity; break;
-                            case Command.Reserve: reserved += quantity; break;
-                            case Command.Release: reserved -= quantity; break;
-                        }
-                    }
-
+                        Command.Receive => stock.Receive(quantity),
+                        Command.Issue => stock.Issue(quantity),
+                        Command.Reserve => stock.Reserve(quantity),
+                        _ => stock.Release(quantity),
+                    };
                     break;
                 case Command.Start:
                     response = client.PostAsJsonAsync("/stock-counts", new StartStockCountRequest(sku), Ct).GetAwaiter().GetResult();
-                    expected = open ? HttpStatusCode.Conflict : HttpStatusCode.Created;
-                    if (!open)
+                    expected = count.Start();
+                    if (expected == HttpStatusCode.Created)
                     {
-                        exists = true;
-                        countId = response.Content.ReadFromJsonAsync<StockCountView>(Ct).GetAwaiter().GetResult()!.Id;
-                        (countStatus, expectedOnHand, counted) = ("open", onHand, null);
+                        count.Started(response.Content.ReadFromJsonAsync<StockCountView>(Ct).GetAwaiter().GetResult()!.Id);
                     }
 
                     break;
                 case Command.Record:
-                    response = client.PostAsJsonAsync($"/stock-counts/{countId ?? Guid.NewGuid()}/result", new RecordStockCountRequest(quantity), Ct).GetAwaiter().GetResult();
-                    expected = quantity < 0 ? HttpStatusCode.BadRequest : countId is null ? HttpStatusCode.NotFound : open ? HttpStatusCode.OK : HttpStatusCode.Conflict;
-                    if (expected == HttpStatusCode.OK) counted = quantity;
+                    response = client.PostAsJsonAsync($"{countPath}/result", new RecordStockCountRequest(quantity), Ct).GetAwaiter().GetResult();
+                    expected = count.Record(quantity);
                     break;
                 case Command.Post:
-                    response = client.PostAsync($"/stock-counts/{countId ?? Guid.NewGuid()}/posting", null, Ct).GetAwaiter().GetResult();
-                    expected = countId is null ? HttpStatusCode.NotFound
-                        : !open || counted is null || counted < reserved ? HttpStatusCode.Conflict
-                        : HttpStatusCode.OK;
-                    if (expected == HttpStatusCode.OK) (countStatus, onHand) = ("posted", counted!.Value);
+                    response = client.PostAsync($"{countPath}/posting", null, Ct).GetAwaiter().GetResult();
+                    expected = count.Post();
                     break;
                 case Command.Cancel:
-                    response = client.PostAsync($"/stock-counts/{countId ?? Guid.NewGuid()}/cancellation", null, Ct).GetAwaiter().GetResult();
-                    expected = countId is null ? HttpStatusCode.NotFound : open ? HttpStatusCode.OK : HttpStatusCode.Conflict;
-                    if (expected == HttpStatusCode.OK) countStatus = "cancelled";
+                    response = client.PostAsync($"{countPath}/cancellation", null, Ct).GetAwaiter().GetResult();
+                    expected = count.Cancel();
                     break;
                 default:
-                    response = client.GetAsync($"/stock-counts/{countId ?? Guid.NewGuid()}", Ct).GetAwaiter().GetResult();
-                    expected = countId is null ? HttpStatusCode.NotFound : HttpStatusCode.OK;
+                    response = client.GetAsync(countPath, Ct).GetAwaiter().GetResult();
+                    expected = count.Get();
                     break;
             }
 
             Assert.Equal(expected, response.StatusCode);
 
-            var stock = client.GetAsync($"/stock/{sku}", Ct).GetAwaiter().GetResult();
-            if (!exists) Assert.Equal(HttpStatusCode.NotFound, stock.StatusCode);
-            else Assert.Equal(new GetStockResponse(sku, onHand, reserved, onHand - reserved),
-                stock.Content.ReadFromJsonAsync<GetStockResponse>(Ct).GetAwaiter().GetResult());
+            var stockResponse = client.GetAsync($"/stock/{sku}", Ct).GetAwaiter().GetResult();
+            Assert.Equal(stock.Get(), stockResponse.StatusCode);
+            if (stock.Exists) Assert.Equal(stock.Expected, stockResponse.Content.ReadFromJsonAsync<GetStockResponse>(Ct).GetAwaiter().GetResult());
 
-            if (countId is { } id)
+            if (count.Id is { } id)
             {
-                Assert.Equal(new StockCountView(id, sku, countStatus, expectedOnHand, counted, counted - expectedOnHand),
-                    client.GetFromJsonAsync<StockCountView>($"/stock-counts/{id}", Ct).GetAwaiter().GetResult());
+                Assert.Equal(count.ExpectedView, client.GetFromJsonAsync<StockCountView>($"/stock-counts/{id}", Ct).GetAwaiter().GetResult());
             }
         }
     }

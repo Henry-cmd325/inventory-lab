@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using CsCheck;
 using Inventory.Api.Features.Stock.IssueStock;
 using Inventory.Api.Features.Stock.ReceiveStock;
+using Inventory.Api.Tests.Models;
 using Inventory.Domain.Stock;
 using Microsoft.AspNetCore.Mvc;
 
@@ -102,26 +103,19 @@ public class StockEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private void CheckAgainstModel((bool Receive, int Quantity)[] ops)
         {
             var sku = ApiFactory.NewSku();
-            var model = 0;
-            var exists = false;
+            var model = new StockModel(sku);
             foreach (var (receive, quantity) in ops)
             {
                 var path = receive ? "receipts" : "issues";
                 var response = client.PostAsJsonAsync($"/stock/{sku}/{path}", new ReceiveStockRequest(quantity), Ct).GetAwaiter().GetResult();
 
-                HttpStatusCode expected;
-                if (quantity < 1) expected = HttpStatusCode.BadRequest;
-                else if (!receive && !exists) expected = HttpStatusCode.NotFound;
-                else if (!receive && quantity > model) expected = HttpStatusCode.Conflict;
-                else expected = HttpStatusCode.OK;
+                var expected = receive ? model.Receive(quantity) : model.Issue(quantity);
 
                 Assert.Equal(expected, response.StatusCode);
                 if (expected == HttpStatusCode.OK)
                 {
-                    model += receive ? quantity : -quantity;
-                    exists = true;
                     var body = response.Content.ReadFromJsonAsync<ReceiveStockResponse>(Ct).GetAwaiter().GetResult();
-                    Assert.Equal(model, body!.OnHand);
+                    Assert.Equal(model.OnHand, body!.OnHand);
                 }
             }
         }

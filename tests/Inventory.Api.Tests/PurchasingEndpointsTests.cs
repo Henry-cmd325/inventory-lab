@@ -7,6 +7,7 @@ using Inventory.Api.Features.Purchasing.ListPurchaseOrders;
 using Inventory.Api.Features.Purchasing.ReceivePurchaseOrder;
 using Inventory.Api.Features.Stock.GetStock;
 using Inventory.Api.Infrastructure;
+using Inventory.Api.Tests.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Inventory.Api.Tests;
@@ -242,8 +243,8 @@ public class PurchasingEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
         var skus = Enumerable.Range(0, lineCount).Select(_ => ApiFactory.NewSku()).ToArray();
         var stranger = ApiFactory.NewSku();
         var ordered = quantities[..lineCount];
-        var received = new int[lineCount];
-        var status = "open";
+        var stocks = skus.Select(s => new StockModel(s)).ToArray();
+        var model = new PurchaseOrderModel(stocks, ordered);
 
         var order = Create(skus.Zip(ordered).Select(x => new CreatePurchaseOrderLine(x.First, x.Second)).ToList()).GetAwaiter().GetResult();
 
@@ -259,33 +260,24 @@ public class PurchasingEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
                     break;
                 case Command.Cancel:
                     response = client.PostAsync($"/purchase-orders/{order.Id}/cancellation", null, Ct).GetAwaiter().GetResult();
-                    expected = status == "open" ? HttpStatusCode.OK : HttpStatusCode.Conflict;
-                    if (expected == HttpStatusCode.OK) status = "cancelled";
+                    expected = model.Cancel();
                     break;
                 default:
                     var sku = line < lineCount ? skus[line] : stranger;
                     response = ReceiveAsync(order.Id, sku, quantity).GetAwaiter().GetResult();
-                    if (quantity < 1 || line >= lineCount) expected = HttpStatusCode.BadRequest;
-                    else if (status != "open" || quantity > ordered[line] - received[line]) expected = HttpStatusCode.Conflict;
-                    else
-                    {
-                        expected = HttpStatusCode.OK;
-                        received[line] += quantity;
-                        if (received.SequenceEqual(ordered)) status = "received";
-                    }
-
+                    expected = model.Receive(line, quantity);
                     break;
             }
 
             Assert.Equal(expected, response.StatusCode);
             var view = Get(order.Id).GetAwaiter().GetResult()!;
-            Assert.Equal(status, view.Status);
-            Assert.Equal(skus.Select((s, i) => new PurchaseOrderLineView(s, ordered[i], received[i], ordered[i] - received[i])), view.Lines);
-            for (var i = 0; i < lineCount; i++)
+            Assert.Equal(model.Status, view.Status);
+            Assert.Equal(model.ExpectedLines, view.Lines);
+            foreach (var stockModel in stocks)
             {
-                var stock = client.GetAsync($"/stock/{skus[i]}", Ct).GetAwaiter().GetResult();
-                if (received[i] == 0) Assert.Equal(HttpStatusCode.NotFound, stock.StatusCode);
-                else Assert.Equal(received[i], stock.Content.ReadFromJsonAsync<GetStockResponse>(Ct).GetAwaiter().GetResult()!.OnHand);
+                var stock = client.GetAsync($"/stock/{stockModel.Sku}", Ct).GetAwaiter().GetResult();
+                Assert.Equal(stockModel.Get(), stock.StatusCode);
+                if (stockModel.Exists) Assert.Equal(stockModel.OnHand, stock.Content.ReadFromJsonAsync<GetStockResponse>(Ct).GetAwaiter().GetResult()!.OnHand);
             }
         }
     }
