@@ -10,6 +10,8 @@ namespace Inventory.Domain.Stock;
 /// <item>Reserved stock is never negative and never more than the stock on hand.</item>
 /// <item>Only available stock (on hand minus reserved) can be reserved or issued.</item>
 /// <item>Only reserved stock can be released.</item>
+/// <item>While a SKU is being counted, it cannot be received, issued or reserved; releases are still allowed. Only one count runs at a time.</item>
+/// <item>Posting a count sets stock on hand to the counted quantity, which must cover what is reserved.</item>
 /// <item>A movement that breaks a rule changes nothing.</item>
 /// </list>
 /// </summary>
@@ -29,18 +31,22 @@ public sealed class StockItem
     /// <summary>Units that can still be reserved or issued: on hand minus reserved.</summary>
     public int Available => OnHand - Reserved;
 
-    private StockItem(Sku sku, int onHand, int reserved)
+    /// <summary>True while a cycle count of this SKU is open: the stock is frozen.</summary>
+    public bool BeingCounted { get; private set; }
+
+    private StockItem(Sku sku, int onHand, int reserved, bool beingCounted)
     {
         Sku = sku;
         OnHand = onHand;
         Reserved = reserved;
+        BeingCounted = beingCounted;
     }
 
-    /// <summary>A new item starts with nothing on hand and nothing reserved.</summary>
-    public static StockItem Create(Sku sku) => new(sku, 0, 0);
+    /// <summary>A new item starts with nothing on hand, nothing reserved, and no count running.</summary>
+    public static StockItem Create(Sku sku) => new(sku, 0, 0, false);
 
     /// <summary>Rebuilds an item from storage. The same rules apply: on hand is never negative, and reserved is between 0 and on hand.</summary>
-    public static StockItem Restore(Sku sku, int onHand, int reserved = 0)
+    public static StockItem Restore(Sku sku, int onHand, int reserved = 0, bool beingCounted = false)
     {
         if (onHand < 0)
         {
@@ -52,7 +58,7 @@ public sealed class StockItem
             throw new DomainException($"Reserved stock of {sku} must be between 0 and {onHand} on hand (was {reserved}).");
         }
 
-        return new StockItem(sku, onHand, reserved);
+        return new StockItem(sku, onHand, reserved, beingCounted);
     }
 
     /// <summary>Goods arrive: on hand grows by <paramref name="quantity"/>.</summary>
@@ -63,12 +69,15 @@ public sealed class StockItem
             throw new DomainException($"Receiving {quantity} of {Sku} would exceed the maximum of {MaxOnHand} on hand.");
         }
 
+        EnsureNotBeingCounted("receive");
+
         OnHand += quantity.Value;
     }
 
     /// <summary>Goods leave: on hand shrinks by <paramref name="quantity"/>. Only available stock can be issued; reserved units stay.</summary>
     public void Issue(Quantity quantity)
     {
+        EnsureNotBeingCounted("issue");
         if (quantity.Value > Available)
         {
             throw new InsufficientStockException(Sku, "issue", quantity.Value, OnHand, Reserved);
@@ -80,6 +89,7 @@ public sealed class StockItem
     /// <summary>Units are promised: reserved grows by <paramref name="quantity"/>. Only available stock can be reserved.</summary>
     public void Reserve(Quantity quantity)
     {
+        EnsureNotBeingCounted("reserve");
         if (quantity.Value > Available)
         {
             throw new InsufficientStockException(Sku, "reserve", quantity.Value, OnHand, Reserved);
@@ -97,5 +107,51 @@ public sealed class StockItem
         }
 
         Reserved -= quantity.Value;
+    }
+
+    /// <summary>A cycle count starts: the stock is frozen until the count is posted or cancelled. Only one count runs at a time.</summary>
+    public void StartCount()
+    {
+        EnsureNotBeingCounted("start a count of");
+        BeingCounted = true;
+    }
+
+    /// <summary>
+    /// A count is posted: stock on hand becomes <paramref name="counted"/> and the stock is no longer frozen.
+    /// The counted units must cover what is reserved; release reservations first otherwise.
+    /// </summary>
+    public void PostCount(CountedQuantity counted)
+    {
+        EnsureBeingCounted("post a count");
+        if (counted.Value < Reserved)
+        {
+            throw new CountBelowReservedException(Sku, counted.Value, Reserved);
+        }
+
+        OnHand = counted.Value;
+        BeingCounted = false;
+    }
+
+    /// <summary>A count is cancelled: the stock is no longer frozen and on hand does not change.</summary>
+    public void CancelCount()
+    {
+        EnsureBeingCounted("cancel a count");
+        BeingCounted = false;
+    }
+
+    private void EnsureNotBeingCounted(string action)
+    {
+        if (BeingCounted)
+        {
+            throw new StockBeingCountedException(Sku, action);
+        }
+    }
+
+    private void EnsureBeingCounted(string action)
+    {
+        if (!BeingCounted)
+        {
+            throw new StockNotBeingCountedException(Sku, action);
+        }
     }
 }

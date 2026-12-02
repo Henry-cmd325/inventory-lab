@@ -6,6 +6,9 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Added
 
+- Cycle counts: `POST /stock-counts`, `POST /stock-counts/{id}/result`, `POST /stock-counts/{id}/posting`, `POST /stock-counts/{id}/cancellation`, `GET /stock-counts/{id}` and the paged `GET /stock-counts?status=&sku=&page=&size=`. One count per SKU at a time; posting sets stock on hand to the counted units, which must cover what is reserved, in one transaction with the count.
+- Migration `0003_create_stock_counts.sql`.
+- Run 4 results in the experiment log.
 - Purchase orders: `POST /purchase-orders`, `POST /purchase-orders/{id}/receipts`, `POST /purchase-orders/{id}/cancellation`, `GET /purchase-orders/{id}` and the paged `GET /purchase-orders?status=&page=&size=`. A receipt never brings more than the outstanding units, only open orders accept receipts, and received units go on hand in the same transaction.
 - Forward-only SQL migrations (`db/migrations/`) applied by a `migrate` Compose service.
 - Run 3 results in the experiment log.
@@ -20,6 +23,8 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Changed
 
+- While a SKU is being counted, receipts (also through purchase orders), issues and reservations answer 409; releases are still allowed.
+- HTTP tests cap each test host's connection pool at 20, and test classes that create purchase orders run one after another.
 - The factory plugin is pinned to `v0.2.1` (FastSharp 1.0.0-beta.18 in the skills).
 - FastSharp 1.0.0-beta.18: `MapFastSharpEndpoints()` works under `WebApplicationFactory` and the generator no longer clashes with the test project, so both run 3 workarounds are removed.
 - Endpoints use FastSharp 1.0.0-beta.17: one endpoint group per area, slices implement `IEndpoint`, and `Program.cs` calls `MapFastSharpEndpoints`. The routes did not change.

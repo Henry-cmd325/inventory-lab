@@ -5,6 +5,7 @@ using Inventory.Api.Features.Stock.GetStock;
 using Inventory.Api.Features.Stock.ReceiveStock;
 using Inventory.Api.Features.Stock.ReleaseStock;
 using Inventory.Api.Features.Stock.ReserveStock;
+using Inventory.Api.Tests.Models;
 using Inventory.Domain.Stock;
 using Microsoft.AspNetCore.Mvc;
 
@@ -149,8 +150,7 @@ public class ReservationEndpointsTests(ApiFactory factory) : IClassFixture<ApiFa
     private void CheckAgainstModel((Command Command, int Quantity)[] commands)
     {
         var sku = ApiFactory.NewSku();
-        int onHand = 0, reserved = 0;
-        var exists = false;
+        var model = new StockModel(sku);
 
         foreach (var (command, quantity) in commands)
         {
@@ -159,7 +159,7 @@ public class ReservationEndpointsTests(ApiFactory factory) : IClassFixture<ApiFa
             if (command == Command.Get)
             {
                 response = client.GetAsync($"/stock/{sku}", Ct).GetAwaiter().GetResult();
-                expected = exists ? HttpStatusCode.OK : HttpStatusCode.NotFound;
+                expected = model.Get();
             }
             else
             {
@@ -172,31 +172,20 @@ public class ReservationEndpointsTests(ApiFactory factory) : IClassFixture<ApiFa
                 };
                 response = client.PostAsJsonAsync($"/stock/{sku}/{path}", new { quantity }, Ct).GetAwaiter().GetResult();
 
-                var available = onHand - reserved;
-                if (quantity < 1) expected = HttpStatusCode.BadRequest;
-                else if (command != Command.Receive && !exists) expected = HttpStatusCode.NotFound;
-                else if (command is Command.Issue or Command.Reserve && quantity > available) expected = HttpStatusCode.Conflict;
-                else if (command == Command.Release && quantity > reserved) expected = HttpStatusCode.Conflict;
-                else expected = HttpStatusCode.OK;
-
-                if (expected == HttpStatusCode.OK)
+                expected = command switch
                 {
-                    exists = true;
-                    switch (command)
-                    {
-                        case Command.Receive: onHand += quantity; break;
-                        case Command.Issue: onHand -= quantity; break;
-                        case Command.Reserve: reserved += quantity; break;
-                        case Command.Release: reserved -= quantity; break;
-                    }
-                }
+                    Command.Receive => model.Receive(quantity),
+                    Command.Issue => model.Issue(quantity),
+                    Command.Reserve => model.Reserve(quantity),
+                    _ => model.Release(quantity),
+                };
             }
 
             Assert.Equal(expected, response.StatusCode);
             if (expected == HttpStatusCode.OK && command != Command.Receive && command != Command.Issue)
             {
                 var body = response.Content.ReadFromJsonAsync<GetStockResponse>(Ct).GetAwaiter().GetResult();
-                Assert.Equal(new GetStockResponse(sku, onHand, reserved, onHand - reserved), body);
+                Assert.Equal(model.Expected, body);
             }
         }
     }

@@ -1,4 +1,10 @@
 using FastSharp.Modules;
+using Inventory.Api.Features.Counting.CancelStockCount;
+using Inventory.Api.Features.Counting.GetStockCount;
+using Inventory.Api.Features.Counting.ListStockCounts;
+using Inventory.Api.Features.Counting.PostStockCount;
+using Inventory.Api.Features.Counting.RecordStockCount;
+using Inventory.Api.Features.Counting.StartStockCount;
 using Inventory.Api.Features.Purchasing.CancelPurchaseOrder;
 using Inventory.Api.Features.Purchasing.CreatePurchaseOrder;
 using Inventory.Api.Features.Purchasing.GetPurchaseOrder;
@@ -33,6 +39,12 @@ builder.Services.AddSingleton<IReceivePurchaseOrderStore, ReceivePurchaseOrderSt
 builder.Services.AddSingleton<ICancelPurchaseOrderStore, CancelPurchaseOrderStore>();
 builder.Services.AddSingleton<IGetPurchaseOrderStore, GetPurchaseOrderStore>();
 builder.Services.AddSingleton<IListPurchaseOrdersStore, ListPurchaseOrdersStore>();
+builder.Services.AddSingleton<IStartStockCountStore, StartStockCountStore>();
+builder.Services.AddSingleton<IRecordStockCountStore, RecordStockCountStore>();
+builder.Services.AddSingleton<IPostStockCountStore, PostStockCountStore>();
+builder.Services.AddSingleton<ICancelStockCountStore, CancelStockCountStore>();
+builder.Services.AddSingleton<IGetStockCountStore, GetStockCountStore>();
+builder.Services.AddSingleton<IListStockCountsStore, ListStockCountsStore>();
 
 var app = builder.Build();
 

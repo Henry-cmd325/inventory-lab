@@ -18,7 +18,7 @@ public sealed class IssueStockStore(NpgsqlDataSource db) : IIssueStockStore
 
     public async Task<Loaded?> FindAsync(Sku sku, CancellationToken ct)
     {
-        await using var command = db.CreateCommand("SELECT on_hand, reserved, version FROM stock_items WHERE sku = $1");
+        await using var command = db.CreateCommand("SELECT on_hand, reserved, version, being_counted FROM stock_items WHERE sku = $1");
         command.Parameters.Add(new NpgsqlParameter<string> { TypedValue = sku.Value });
         await using var reader = await command.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct))
@@ -26,7 +26,7 @@ public sealed class IssueStockStore(NpgsqlDataSource db) : IIssueStockStore
             return null;
         }
 
-        return new Loaded(StockItem.Restore(sku, reader.GetInt32(0), reader.GetInt32(1)), reader.GetInt32(2));
+        return new Loaded(StockItem.Restore(sku, reader.GetInt32(0), reader.GetInt32(1), reader.GetBoolean(3)), reader.GetInt32(2));
     }
 
     public async Task SaveAsync(Loaded loaded, CancellationToken ct)

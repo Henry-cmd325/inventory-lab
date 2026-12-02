@@ -1,5 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Inventory.Api.Features.Counting;
+using Inventory.Api.Features.Counting.PostStockCount;
+using Inventory.Api.Features.Counting.RecordStockCount;
+using Inventory.Api.Features.Counting.StartStockCount;
 using Inventory.Api.Features.Purchasing;
 using Inventory.Api.Features.Purchasing.CreatePurchaseOrder;
 using Inventory.Api.Features.Purchasing.ListPurchaseOrders;
@@ -28,4 +32,9 @@ namespace Inventory.Api.Infrastructure;
 [JsonSerializable(typeof(ReceivePurchaseOrderRequest))]
 [JsonSerializable(typeof(ReceivePurchaseOrderResponse))]
 [JsonSerializable(typeof(Page<PurchaseOrderSummary>))]
+[JsonSerializable(typeof(StartStockCountRequest))]
+[JsonSerializable(typeof(RecordStockCountRequest))]
+[JsonSerializable(typeof(StockCountView))]
+[JsonSerializable(typeof(PostStockCountResponse))]
+[JsonSerializable(typeof(Page<StockCountView>))]
 internal sealed partial class AppJsonContext : JsonSerializerContext;
