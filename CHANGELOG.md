@@ -23,6 +23,7 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Changed
 
+- The factory plugin is pinned to `v0.2.2` (reference models per aggregate for HTTP properties).
 - While a SKU is being counted, receipts (also through purchase orders), issues and reservations answer 409; releases are still allowed.
 - HTTP tests cap each test host's connection pool at 20, and test classes that create purchase orders run one after another.
 - The factory plugin is pinned to `v0.2.1` (FastSharp 1.0.0-beta.18 in the skills).
