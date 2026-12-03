@@ -61,6 +61,20 @@ public sealed class StockModel(string sku)
 
     internal void CancelCount() => BeingCounted = false;
 
+    // Used by SalesOrderModel only. A sales order checks every line first and then changes all of them, so the checks and the
+    // changes are separate. A SKU never stored has nothing available, so an order for it is 409, not 404.
+    internal bool CanReserve(int quantity) => !BeingCounted && quantity <= OnHand - Reserved;
+
+    internal bool CanShip(int quantity) => !BeingCounted && quantity <= Reserved;
+
+    internal bool CanRelease(int quantity) => quantity <= Reserved;
+
+    internal void ReserveForOrder(int quantity) => Reserved += quantity;
+
+    internal void ShipForOrder(int quantity) => (OnHand, Reserved) = (OnHand - quantity, Reserved - quantity);
+
+    internal void ReleaseForOrder(int quantity) => Reserved -= quantity;
+
     // The order of the checks is the API's: bad input (400), unknown SKU (404), frozen (409), not enough (409).
     private HttpStatusCode Move(int quantity, bool needsItem, bool allowedWhileCounted, bool fits, Action change)
     {
