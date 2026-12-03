@@ -6,6 +6,9 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Added
 
+- Sales orders: `POST /sales-orders`, `POST /sales-orders/{id}/shipment`, `POST /sales-orders/{id}/cancellation`, `GET /sales-orders/{id}` and the paged `GET /sales-orders?customer=&status=&page=&size=`. Placing an order reserves every line on its stock item or none; shipping takes the reserved units off hand (not while a SKU is counted); cancelling releases them. Order and stock change in one transaction, stock rows locked in SKU order.
+- Migration `0005_create_sales_orders.sql`.
+- Run 6 results in the experiment log.
 - Stock adjustments: `POST /stock-adjustments`, `POST /stock-adjustments/{id}/reversal`, `GET /stock-adjustments/{id}` and the paged `GET /stock-adjustments?sku=&reason=&status=&page=&size=`. Damaged, expired and lost units are written off (only available stock), found units are added; an adjustment can be reversed once; nothing is adjusted while the SKU is counted. Stock and adjustment change in one transaction.
 - Migration `0004_create_stock_adjustments.sql`.
 - Run 5 results in the experiment log.
