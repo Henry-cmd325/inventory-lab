@@ -108,10 +108,14 @@ public class StockItemProperties
             Assert.Equal(StockItem.MaxOnHand, full.OnHand);
 
             var almost = StockItem.Restore(AnySku, StockItem.MaxOnHand - quantity + 1);
-            var error = Assert.Throws<DomainException>(() => almost.Receive(Quantity.From(quantity)));
-            Assert.Contains("would exceed the maximum", error.Message, StringComparison.Ordinal);
+            var error = Assert.Throws<OnHandLimitExceededException>(() => almost.Receive(Quantity.From(quantity)));
+            Assert.Equal($"Cannot add {quantity} to SKU-1: on hand would exceed the maximum of {StockItem.MaxOnHand} ({StockItem.MaxOnHand - quantity + 1} on hand).", error.Message);
             Assert.Equal(StockItem.MaxOnHand - quantity + 1, almost.OnHand);
         });
+
+    [Fact]
+    public void One_movement_alone_can_never_pass_the_maximum_on_hand() =>
+        Assert.True(Quantity.Max <= StockItem.MaxOnHand, "A quantity above MaxOnHand would be wrong on its own (400), not because of the stock (409).");
 
     [Fact]
     public void Restore_rejects_negative_on_hand_and_keeps_valid_values() =>
