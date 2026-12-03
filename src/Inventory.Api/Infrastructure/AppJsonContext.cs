@@ -10,6 +10,9 @@ using Inventory.Api.Features.Purchasing;
 using Inventory.Api.Features.Purchasing.CreatePurchaseOrder;
 using Inventory.Api.Features.Purchasing.ListPurchaseOrders;
 using Inventory.Api.Features.Purchasing.ReceivePurchaseOrder;
+using Inventory.Api.Features.Selling;
+using Inventory.Api.Features.Selling.ListSalesOrders;
+using Inventory.Api.Features.Selling.PlaceSalesOrder;
 using Inventory.Api.Features.Stock.GetStock;
 using Inventory.Api.Features.Stock.IssueStock;
 using Inventory.Api.Features.Stock.ReceiveStock;
@@ -42,4 +45,7 @@ namespace Inventory.Api.Infrastructure;
 [JsonSerializable(typeof(RecordStockAdjustmentRequest))]
 [JsonSerializable(typeof(StockAdjustmentView))]
 [JsonSerializable(typeof(Page<StockAdjustmentView>))]
+[JsonSerializable(typeof(PlaceSalesOrderRequest))]
+[JsonSerializable(typeof(SalesOrderView))]
+[JsonSerializable(typeof(Page<SalesOrderSummary>))]
 internal sealed partial class AppJsonContext : JsonSerializerContext;

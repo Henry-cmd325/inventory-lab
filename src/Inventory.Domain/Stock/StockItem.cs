@@ -12,6 +12,7 @@ namespace Inventory.Domain.Stock;
 /// <item>Only reserved stock can be released.</item>
 /// <item>While a SKU is being counted, it cannot be received, issued or reserved; releases are still allowed. Only one count runs at a time.</item>
 /// <item>Posting a count sets stock on hand to the counted quantity, which must cover what is reserved.</item>
+/// <item>A sales order reserves its units when it is placed, ships them (they leave on hand and reserved together) or releases them when it is cancelled. Shipping, like issuing, is not allowed while counted; only reserved units can be shipped.</item>
 /// <item>A stock adjustment (and its reversal) adds or takes away units under the same rules: not while counted, only available stock can be taken away, on hand stays within <see cref="MaxOnHand"/>.</item>
 /// <item>A movement that breaks a rule changes nothing.</item>
 /// </list>
@@ -89,24 +90,55 @@ public sealed class StockItem
     /// <summary>Units are promised: reserved grows by <paramref name="quantity"/>. Only available stock can be reserved.</summary>
     public void Reserve(Quantity quantity)
     {
+        CheckReserve(quantity);
+        Reserved += quantity.Value;
+    }
+
+    /// <summary>Throws what <see cref="Reserve"/> would throw, and changes nothing. A sales order checks every line before it reserves any.</summary>
+    internal void CheckReserve(Quantity quantity)
+    {
         EnsureNotBeingCounted("reserve");
         if (quantity.Value > Available)
         {
             throw new InsufficientStockException(Sku, "reserve", quantity.Value, OnHand, Reserved);
         }
-
-        Reserved += quantity.Value;
     }
 
     /// <summary>A promise is cancelled: reserved shrinks by <paramref name="quantity"/>. Only reserved stock can be released.</summary>
     public void Release(Quantity quantity)
     {
+        CheckRelease(quantity);
+        Reserved -= quantity.Value;
+    }
+
+    /// <summary>Throws what <see cref="Release"/> would throw, and changes nothing.</summary>
+    internal void CheckRelease(Quantity quantity)
+    {
         if (quantity.Value > Reserved)
         {
-            throw new ReservationExceededException(Sku, quantity.Value, Reserved);
+            throw new ReservationExceededException(Sku, "release", quantity.Value, Reserved);
         }
+    }
 
+    /// <summary>
+    /// Reserved units leave the warehouse: on hand and reserved both shrink by <paramref name="quantity"/>. Only
+    /// <see cref="Selling.SalesOrder"/> calls it, for units it reserved. Not while the SKU is counted; only reserved units can be shipped.
+    /// </summary>
+    internal void Ship(Quantity quantity)
+    {
+        CheckShip(quantity);
+        OnHand -= quantity.Value;
         Reserved -= quantity.Value;
+    }
+
+    /// <summary>Throws what <see cref="Ship"/> would throw, and changes nothing.</summary>
+    internal void CheckShip(Quantity quantity)
+    {
+        EnsureNotBeingCounted("ship");
+        if (quantity.Value > Reserved)
+        {
+            throw new ReservationExceededException(Sku, "ship", quantity.Value, Reserved);
+        }
     }
 
     /// <summary>
