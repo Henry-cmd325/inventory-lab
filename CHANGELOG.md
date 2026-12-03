@@ -29,6 +29,7 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Changed
 
+- The factory plugin is pinned to `v0.4.0` (interim rule for requests that change many aggregates, Npgsql arrays, exact-limit edges in properties).
 - The factory plugin is pinned to `v0.3.0` (400/409 by cause, one status mapping, state-dependent edge picks, HTTP test isolation).
 - A receipt that would put more than the maximum on hand answers 409 (`On hand limit exceeded`) instead of 400: the same request can succeed later, after units leave. One movement alone can never pass the maximum.
 - One shared mapping from domain errors to HTTP status (`ProblemMapping`); architecture tests check that every domain error is listed and that no slice builds its own 400 or 409.

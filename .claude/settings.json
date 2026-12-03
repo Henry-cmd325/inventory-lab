@@ -1,7 +1,7 @@
 {
   "extraKnownMarketplaces": {
     "my-factory": {
-      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.3.0" }
+      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.4.0" }
     }
   },
   "enabledPlugins": {
