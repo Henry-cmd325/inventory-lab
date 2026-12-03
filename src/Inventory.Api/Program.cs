@@ -1,4 +1,8 @@
 using FastSharp.Modules;
+using Inventory.Api.Features.Adjusting.GetStockAdjustment;
+using Inventory.Api.Features.Adjusting.ListStockAdjustments;
+using Inventory.Api.Features.Adjusting.RecordStockAdjustment;
+using Inventory.Api.Features.Adjusting.ReverseStockAdjustment;
 using Inventory.Api.Features.Counting.CancelStockCount;
 using Inventory.Api.Features.Counting.GetStockCount;
 using Inventory.Api.Features.Counting.ListStockCounts;
@@ -45,6 +49,10 @@ builder.Services.AddSingleton<IPostStockCountStore, PostStockCountStore>();
 builder.Services.AddSingleton<ICancelStockCountStore, CancelStockCountStore>();
 builder.Services.AddSingleton<IGetStockCountStore, GetStockCountStore>();
 builder.Services.AddSingleton<IListStockCountsStore, ListStockCountsStore>();
+builder.Services.AddSingleton<IRecordStockAdjustmentStore, RecordStockAdjustmentStore>();
+builder.Services.AddSingleton<IReverseStockAdjustmentStore, ReverseStockAdjustmentStore>();
+builder.Services.AddSingleton<IGetStockAdjustmentStore, GetStockAdjustmentStore>();
+builder.Services.AddSingleton<IListStockAdjustmentsStore, ListStockAdjustmentsStore>();
 
 var app = builder.Build();
 

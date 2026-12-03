@@ -1,5 +1,6 @@
 using CsCheck;
 using Inventory.Domain;
+using Inventory.Domain.Adjusting;
 using Inventory.Domain.Stock;
 
 namespace Inventory.Domain.Tests;
@@ -7,6 +8,7 @@ namespace Inventory.Domain.Tests;
 public class StockItemProperties
 {
     private static readonly Sku AnySku = Sku.Parse("SKU-1");
+    private static readonly StockAdjustmentId AdjustmentId = StockAdjustmentId.From(Guid.Parse("5b9e2a1c-3d4f-4e6a-8b7c-9d0e1f2a3b4c"));
 
     /// <summary>Quantities around every boundary: invalid, small, around MaxMovement.</summary>
     private static readonly Gen<int> Quantities = Gen.OneOf(
@@ -106,10 +108,14 @@ public class StockItemProperties
             Assert.Equal(StockItem.MaxOnHand, full.OnHand);
 
             var almost = StockItem.Restore(AnySku, StockItem.MaxOnHand - quantity + 1);
-            var error = Assert.Throws<DomainException>(() => almost.Receive(Quantity.From(quantity)));
-            Assert.Contains("would exceed the maximum", error.Message, StringComparison.Ordinal);
+            var error = Assert.Throws<OnHandLimitExceededException>(() => almost.Receive(Quantity.From(quantity)));
+            Assert.Equal($"Cannot add {quantity} to SKU-1: on hand would exceed the maximum of {StockItem.MaxOnHand} ({StockItem.MaxOnHand - quantity + 1} on hand).", error.Message);
             Assert.Equal(StockItem.MaxOnHand - quantity + 1, almost.OnHand);
         });
+
+    [Fact]
+    public void One_movement_alone_can_never_pass_the_maximum_on_hand() =>
+        Assert.True(Quantity.Max <= StockItem.MaxOnHand, "A quantity above MaxOnHand would be wrong on its own (400), not because of the stock (409).");
 
     [Fact]
     public void Restore_rejects_negative_on_hand_and_keeps_valid_values() =>
@@ -151,7 +157,7 @@ public class StockItemProperties
         Assert.Equal(0, item.OnHand);
     }
 
-    private enum Move { Receive, Issue, Reserve, Release, StartCount, PostCount, CancelCount }
+    private enum Move { Receive, Issue, Reserve, Release, StartCount, PostCount, CancelCount, WriteOff, AddFound }
 
     private static readonly Gen<(Move Move, int Quantity)> AnyMove = Gen.Select(Gen.Enum<Move>(), Quantities);
 
@@ -175,6 +181,8 @@ public class StockItemProperties
                         Move.Release => valid && quantity <= reserved,
                         Move.StartCount => !counting,
                         Move.PostCount => counting && quantity >= 0 && quantity >= reserved,
+                        Move.WriteOff => valid && !counting && quantity <= available,
+                        Move.AddFound => valid && !counting && onHand + quantity <= StockItem.MaxOnHand,
                         _ => counting,
                     };
 
@@ -190,6 +198,8 @@ public class StockItemProperties
                             case Move.StartCount: counting = true; break;
                             case Move.PostCount: onHand = quantity; counting = false; break;
                             case Move.CancelCount: counting = false; break;
+                            case Move.WriteOff: onHand -= quantity; break;
+                            case Move.AddFound: onHand += quantity; break;
                         }
                     }
                     else
@@ -325,6 +335,8 @@ public class StockItemProperties
             case Move.StartCount: item.StartCount(); break;
             case Move.PostCount: item.PostCount(CountedQuantity.From(quantity)); break;
             case Move.CancelCount: item.CancelCount(); break;
+            case Move.WriteOff: StockAdjustment.Apply(AdjustmentId, item, AdjustmentReason.Lost, Quantity.From(quantity), default); break;
+            case Move.AddFound: StockAdjustment.Apply(AdjustmentId, item, AdjustmentReason.Found, Quantity.From(quantity), default); break;
         }
     }
 

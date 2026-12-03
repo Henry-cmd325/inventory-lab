@@ -113,11 +113,12 @@ public class StockItemCountProperties
         });
 
     [Fact]
-    public void A_too_large_receipt_is_a_bad_request_even_while_counting()
+    public void A_receipt_past_the_maximum_while_counting_is_refused_because_of_the_count()
     {
+        // Both are state rules (409) now; the count is checked first, as for adjustments.
         var item = StockItem.Restore(AnySku, StockItem.MaxOnHand, 0, beingCounted: true);
-        var error = Assert.Throws<DomainException>(() => item.Receive(Quantity.From(1)));
-        Assert.IsNotType<StockBeingCountedException>(error);
+        Assert.Throws<StockBeingCountedException>(() => item.Receive(Quantity.From(1)));
+        Assert.Equal(StockItem.MaxOnHand, item.OnHand);
     }
 
     [Fact]

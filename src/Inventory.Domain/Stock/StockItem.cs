@@ -6,12 +6,13 @@ namespace Inventory.Domain.Stock;
 /// <list type="number">
 /// <item>Stock on hand can never go negative.</item>
 /// <item>Every movement (receipt, issue, reservation or release) moves a valid <see cref="Quantity"/>: between 1 and <see cref="Quantity.Max"/> units.</item>
-/// <item>Stock on hand can never exceed <see cref="MaxOnHand"/> units.</item>
+/// <item>Stock on hand can never exceed <see cref="MaxOnHand"/> units. A receipt or adjustment that would pass it is refused because of the stock already on hand, so it could succeed later (409); one movement alone can never pass it, because <see cref="Quantity.Max"/> is far below.</item>
 /// <item>Reserved stock is never negative and never more than the stock on hand.</item>
 /// <item>Only available stock (on hand minus reserved) can be reserved or issued.</item>
 /// <item>Only reserved stock can be released.</item>
 /// <item>While a SKU is being counted, it cannot be received, issued or reserved; releases are still allowed. Only one count runs at a time.</item>
 /// <item>Posting a count sets stock on hand to the counted quantity, which must cover what is reserved.</item>
+/// <item>A stock adjustment (and its reversal) adds or takes away units under the same rules: not while counted, only available stock can be taken away, on hand stays within <see cref="MaxOnHand"/>.</item>
 /// <item>A movement that breaks a rule changes nothing.</item>
 /// </list>
 /// </summary>
@@ -64,12 +65,11 @@ public sealed class StockItem
     /// <summary>Goods arrive: on hand grows by <paramref name="quantity"/>.</summary>
     public void Receive(Quantity quantity)
     {
+        EnsureNotBeingCounted("receive");
         if (quantity.Value > MaxOnHand - OnHand)
         {
-            throw new DomainException($"Receiving {quantity} of {Sku} would exceed the maximum of {MaxOnHand} on hand.");
+            throw new OnHandLimitExceededException(Sku, quantity.Value, OnHand);
         }
-
-        EnsureNotBeingCounted("receive");
 
         OnHand += quantity.Value;
     }
@@ -107,6 +107,27 @@ public sealed class StockItem
         }
 
         Reserved -= quantity.Value;
+    }
+
+    /// <summary>
+    /// A stock adjustment adds units (<paramref name="add"/>) or takes them away. Only <see cref="Adjusting.StockAdjustment"/> calls it:
+    /// the adjustment's reason decides the direction. Not while the SKU is counted; only available stock can be taken away;
+    /// on hand stays within <see cref="MaxOnHand"/>. <paramref name="action"/> names the operation in error messages.
+    /// </summary>
+    internal void Adjust(Quantity quantity, bool add, string action)
+    {
+        EnsureNotBeingCounted(action);
+        if (add && quantity.Value > MaxOnHand - OnHand)
+        {
+            throw new OnHandLimitExceededException(Sku, quantity.Value, OnHand);
+        }
+
+        if (!add && quantity.Value > Available)
+        {
+            throw new InsufficientStockException(Sku, action, quantity.Value, OnHand, Reserved);
+        }
+
+        OnHand += add ? quantity.Value : -quantity.Value;
     }
 
     /// <summary>A cycle count starts: the stock is frozen until the count is posted or cancelled. Only one count runs at a time.</summary>

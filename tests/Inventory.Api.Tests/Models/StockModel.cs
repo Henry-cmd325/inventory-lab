@@ -16,7 +16,7 @@ public sealed class StockModel(string sku)
 
     public string Sku { get; } = sku;
 
-    /// <summary>False until the first successful receipt, count or purchase order receipt stores the SKU.</summary>
+    /// <summary>False until the first successful receipt, count, found adjustment or purchase order receipt stores the SKU.</summary>
     public bool Exists { get; private set; }
 
     public int OnHand { get; private set; }
@@ -37,6 +37,14 @@ public sealed class StockModel(string sku)
 
     public HttpStatusCode Release(int quantity) =>
         Move(quantity, needsItem: true, allowedWhileCounted: true, fits: quantity <= Reserved, () => Reserved -= quantity);
+
+    /// <summary>A stock adjustment writes units off: like an issue, but a SKU never stored is not 404, it has nothing on hand (409).</summary>
+    public HttpStatusCode WriteOff(int quantity) =>
+        Move(quantity, needsItem: false, allowedWhileCounted: false, fits: quantity <= OnHand - Reserved, () => OnHand -= quantity);
+
+    /// <summary>A stock adjustment adds found units: like a receipt, it stores a SKU never seen before.</summary>
+    public HttpStatusCode AddFound(int quantity) =>
+        Move(quantity, needsItem: false, allowedWhileCounted: false, fits: true, () => OnHand += quantity);
 
     /// <summary>What <c>GET /stock/{sku}</c> must answer: 404 before the SKU exists.</summary>
     public HttpStatusCode Get() => Exists ? OK : NotFound;

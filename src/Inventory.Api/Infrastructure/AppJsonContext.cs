@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Inventory.Api.Features.Adjusting;
+using Inventory.Api.Features.Adjusting.RecordStockAdjustment;
 using Inventory.Api.Features.Counting;
 using Inventory.Api.Features.Counting.PostStockCount;
 using Inventory.Api.Features.Counting.RecordStockCount;
@@ -37,4 +39,7 @@ namespace Inventory.Api.Infrastructure;
 [JsonSerializable(typeof(StockCountView))]
 [JsonSerializable(typeof(PostStockCountResponse))]
 [JsonSerializable(typeof(Page<StockCountView>))]
+[JsonSerializable(typeof(RecordStockAdjustmentRequest))]
+[JsonSerializable(typeof(StockAdjustmentView))]
+[JsonSerializable(typeof(Page<StockAdjustmentView>))]
 internal sealed partial class AppJsonContext : JsonSerializerContext;
