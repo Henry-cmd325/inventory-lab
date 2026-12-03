@@ -65,6 +65,13 @@ curl -X POST localhost:8080/stock-adjustments -H 'content-type: application/json
 curl -X POST localhost:8080/stock-adjustments -H 'content-type: application/json' -d '{"sku":"ABC-1","reason":"found","quantity":1}'
 curl -X POST localhost:8080/stock-adjustments/<id>/reversal                                             # units move back; 409 the second time
 curl 'localhost:8080/stock-adjustments?sku=ABC-1&reason=damaged&status=applied&page=1&size=20'
+
+# Sales orders: placing reserves every line (or none), shipping sends the reserved units out, cancelling releases them
+curl -X POST localhost:8080/sales-orders -H 'content-type: application/json' \
+     -d '{"customer":"Corner Shop","lines":[{"sku":"ABC-1","quantity":2}]}'                       # 201, returns the id
+curl -X POST localhost:8080/sales-orders/<id>/shipment                                                 # on hand and reserved drop by 2
+curl -X POST localhost:8080/sales-orders/<id>/cancellation                                             # 409: already shipped
+curl 'localhost:8080/sales-orders?customer=Corner%20Shop&status=open&page=1&size=20'
 ```
 
 ## Layout
@@ -79,7 +86,7 @@ curl 'localhost:8080/stock-adjustments?sku=ABC-1&reason=damaged&status=applied&p
 
 ## Status
 
-Run 1 built the first feature: stock receipts and issues, with the rule "stock can never go negative". Run 2 added stock reservations: reserved units cannot be issued or reserved again. Run 3 added purchase orders: goods are ordered from a supplier and received against the order, possibly in several deliveries, never more than ordered. Run 4 added cycle counts: while a SKU is counted it cannot be received, issued or reserved, and posting the count sets stock on hand to what was found. Run 5 added stock adjustments: units are written off (damaged, expired, lost; only available stock) or found, and a mistaken adjustment can be reversed once. Results are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+Run 1 built the first feature: stock receipts and issues, with the rule "stock can never go negative". Run 2 added stock reservations: reserved units cannot be issued or reserved again. Run 3 added purchase orders: goods are ordered from a supplier and received against the order, possibly in several deliveries, never more than ordered. Run 4 added cycle counts: while a SKU is counted it cannot be received, issued or reserved, and posting the count sets stock on hand to what was found. Run 5 added stock adjustments: units are written off (damaged, expired, lost; only available stock) or found, and a mistaken adjustment can be reversed once. Run 6 added sales orders: placing an order reserves every line or none, shipping takes the reserved units off hand, and cancelling releases them. Results are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
 
 Schema changes are new files in `db/migrations/`; `docker compose up` applies the ones that have not run yet, so existing databases keep their data.
 

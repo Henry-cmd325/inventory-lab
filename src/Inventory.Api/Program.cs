@@ -14,6 +14,11 @@ using Inventory.Api.Features.Purchasing.CreatePurchaseOrder;
 using Inventory.Api.Features.Purchasing.GetPurchaseOrder;
 using Inventory.Api.Features.Purchasing.ListPurchaseOrders;
 using Inventory.Api.Features.Purchasing.ReceivePurchaseOrder;
+using Inventory.Api.Features.Selling.CancelSalesOrder;
+using Inventory.Api.Features.Selling.GetSalesOrder;
+using Inventory.Api.Features.Selling.ListSalesOrders;
+using Inventory.Api.Features.Selling.PlaceSalesOrder;
+using Inventory.Api.Features.Selling.ShipSalesOrder;
 using Inventory.Api.Features.Stock.GetStock;
 using Inventory.Api.Features.Stock.IssueStock;
 using Inventory.Api.Features.Stock.ReceiveStock;
@@ -53,6 +58,11 @@ builder.Services.AddSingleton<IRecordStockAdjustmentStore, RecordStockAdjustment
 builder.Services.AddSingleton<IReverseStockAdjustmentStore, ReverseStockAdjustmentStore>();
 builder.Services.AddSingleton<IGetStockAdjustmentStore, GetStockAdjustmentStore>();
 builder.Services.AddSingleton<IListStockAdjustmentsStore, ListStockAdjustmentsStore>();
+builder.Services.AddSingleton<IPlaceSalesOrderStore, PlaceSalesOrderStore>();
+builder.Services.AddSingleton<IShipSalesOrderStore, ShipSalesOrderStore>();
+builder.Services.AddSingleton<ICancelSalesOrderStore, CancelSalesOrderStore>();
+builder.Services.AddSingleton<IGetSalesOrderStore, GetSalesOrderStore>();
+builder.Services.AddSingleton<IListSalesOrdersStore, ListSalesOrdersStore>();
 
 var app = builder.Build();
 

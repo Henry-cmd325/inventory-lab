@@ -1,6 +1,7 @@
 using CsCheck;
 using Inventory.Domain;
 using Inventory.Domain.Adjusting;
+using Inventory.Domain.Selling;
 using Inventory.Domain.Stock;
 
 namespace Inventory.Domain.Tests;
@@ -8,6 +9,7 @@ namespace Inventory.Domain.Tests;
 public class StockItemProperties
 {
     private static readonly Sku AnySku = Sku.Parse("SKU-1");
+    private static readonly SalesOrderId OrderId = SalesOrderId.From(Guid.Parse("0d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6"));
     private static readonly StockAdjustmentId AdjustmentId = StockAdjustmentId.From(Guid.Parse("5b9e2a1c-3d4f-4e6a-8b7c-9d0e1f2a3b4c"));
 
     /// <summary>Quantities around every boundary: invalid, small, around MaxMovement.</summary>
@@ -157,7 +159,7 @@ public class StockItemProperties
         Assert.Equal(0, item.OnHand);
     }
 
-    private enum Move { Receive, Issue, Reserve, Release, StartCount, PostCount, CancelCount, WriteOff, AddFound }
+    private enum Move { Receive, Issue, Reserve, Release, StartCount, PostCount, CancelCount, WriteOff, AddFound, Ship }
 
     private static readonly Gen<(Move Move, int Quantity)> AnyMove = Gen.Select(Gen.Enum<Move>(), Quantities);
 
@@ -183,6 +185,7 @@ public class StockItemProperties
                         Move.PostCount => counting && quantity >= 0 && quantity >= reserved,
                         Move.WriteOff => valid && !counting && quantity <= available,
                         Move.AddFound => valid && !counting && onHand + quantity <= StockItem.MaxOnHand,
+                        Move.Ship => valid && !counting && quantity <= reserved,
                         _ => counting,
                     };
 
@@ -200,6 +203,7 @@ public class StockItemProperties
                             case Move.CancelCount: counting = false; break;
                             case Move.WriteOff: onHand -= quantity; break;
                             case Move.AddFound: onHand += quantity; break;
+                            case Move.Ship: onHand -= quantity; reserved -= quantity; break;
                         }
                     }
                     else
@@ -337,6 +341,10 @@ public class StockItemProperties
             case Move.CancelCount: item.CancelCount(); break;
             case Move.WriteOff: StockAdjustment.Apply(AdjustmentId, item, AdjustmentReason.Lost, Quantity.From(quantity), default); break;
             case Move.AddFound: StockAdjustment.Apply(AdjustmentId, item, AdjustmentReason.Found, Quantity.From(quantity), default); break;
+            case Move.Ship:
+                SalesOrder.Restore(OrderId, Customer.Parse("C"), SalesOrderStatus.Open, [(item.Sku, quantity)])
+                    .Ship(new Dictionary<Sku, StockItem> { [item.Sku] = item });
+                break;
         }
     }
 

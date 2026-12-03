@@ -2,6 +2,7 @@ using Inventory.Domain;
 using Inventory.Domain.Adjusting;
 using Inventory.Domain.Counting;
 using Inventory.Domain.Purchasing;
+using Inventory.Domain.Selling;
 using Inventory.Domain.Stock;
 
 namespace Inventory.Api.Infrastructure;
@@ -32,6 +33,7 @@ public static class ProblemMapping
         [typeof(StockCountNotOpenException)] = (StatusCodes.Status409Conflict, "Stock count not open"),
         [typeof(CountNotRecordedException)] = (StatusCodes.Status409Conflict, "Count not recorded"),
         [typeof(AdjustmentAlreadyReversedException)] = (StatusCodes.Status409Conflict, "Adjustment already reversed"),
+        [typeof(SalesOrderNotOpenException)] = (StatusCodes.Status409Conflict, "Sales order not open"),
         [typeof(ConcurrencyConflictException)] = (StatusCodes.Status409Conflict, "Concurrent update"),
     };
 
