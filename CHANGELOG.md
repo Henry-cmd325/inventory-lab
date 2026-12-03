@@ -26,6 +26,9 @@ All notable changes to this project are documented here. Entries are generated f
 
 ### Changed
 
+- A receipt that would put more than the maximum on hand answers 409 (`On hand limit exceeded`) instead of 400: the same request can succeed later, after units leave. One movement alone can never pass the maximum.
+- One shared mapping from domain errors to HTTP status (`ProblemMapping`); architecture tests check that every domain error is listed and that no slice builds its own 400 or 409.
+- `AGENTS.md`: read the skills from the pinned tag also when the loaded plugin version is stale.
 - The factory plugin is pinned to `v0.2.2` (reference models per aggregate for HTTP properties).
 - While a SKU is being counted, receipts (also through purchase orders), issues and reservations answer 409; releases are still allowed.
 - HTTP tests cap each test host's connection pool at 20, and test classes that create purchase orders run one after another.
