@@ -153,6 +153,20 @@ public class PurchaseOrderProperties
             }
         });
 
+    /// <summary>
+    /// The random count above hits exactly 50 only about 85% of the time, so Stryker once saw "> MaxLines" mutated to
+    /// ">= MaxLines" survive (inventory run 6). The edges are checked here on every run.
+    /// </summary>
+    [Theory]
+    [InlineData(PurchaseOrder.MaxLines, true)]
+    [InlineData(PurchaseOrder.MaxLines + 1, false)]
+    public void The_line_limit_is_exactly_50(int count, bool accepted)
+    {
+        var lines = Enumerable.Range(0, count).Select(i => (Sku.Parse($"L-{i}"), Quantity.From(1))).ToList();
+        if (accepted) Assert.Equal(count, PurchaseOrder.Create(AnyId, AnySupplier, lines).Lines.Count);
+        else Assert.Throws<DomainException>(() => PurchaseOrder.Create(AnyId, AnySupplier, lines));
+    }
+
     [Fact]
     public void A_sku_appears_on_at_most_one_line() =>
         OrderLines.Sample(lines =>
