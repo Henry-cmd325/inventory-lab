@@ -1,7 +1,7 @@
 namespace Inventory.Domain.Stock;
 
 /// <summary>
-/// An adjustment would put more than <see cref="StockItem.MaxOnHand"/> units on hand. The API answers 409: the same
+/// A receipt or an adjustment would put more than <see cref="StockItem.MaxOnHand"/> units on hand. The API answers 409: the same
 /// request can succeed after units leave.
 /// </summary>
 public sealed class OnHandLimitExceededException(Sku sku, int requested, int onHand)

@@ -6,7 +6,7 @@ namespace Inventory.Domain.Stock;
 /// <list type="number">
 /// <item>Stock on hand can never go negative.</item>
 /// <item>Every movement (receipt, issue, reservation or release) moves a valid <see cref="Quantity"/>: between 1 and <see cref="Quantity.Max"/> units.</item>
-/// <item>Stock on hand can never exceed <see cref="MaxOnHand"/> units.</item>
+/// <item>Stock on hand can never exceed <see cref="MaxOnHand"/> units. A receipt or adjustment that would pass it is refused because of the stock already on hand, so it could succeed later (409); one movement alone can never pass it, because <see cref="Quantity.Max"/> is far below.</item>
 /// <item>Reserved stock is never negative and never more than the stock on hand.</item>
 /// <item>Only available stock (on hand minus reserved) can be reserved or issued.</item>
 /// <item>Only reserved stock can be released.</item>
@@ -65,12 +65,11 @@ public sealed class StockItem
     /// <summary>Goods arrive: on hand grows by <paramref name="quantity"/>.</summary>
     public void Receive(Quantity quantity)
     {
+        EnsureNotBeingCounted("receive");
         if (quantity.Value > MaxOnHand - OnHand)
         {
-            throw new DomainException($"Receiving {quantity} of {Sku} would exceed the maximum of {MaxOnHand} on hand.");
+            throw new OnHandLimitExceededException(Sku, quantity.Value, OnHand);
         }
-
-        EnsureNotBeingCounted("receive");
 
         OnHand += quantity.Value;
     }
