@@ -1,5 +1,8 @@
 using System.Text.RegularExpressions;
+using Inventory.Api.Infrastructure;
 using Inventory.Domain;
+using Inventory.Domain.Stock;
+using Microsoft.AspNetCore.Http;
 
 namespace Inventory.Architecture.Tests;
 
@@ -43,6 +46,48 @@ public partial class DependencyRules
                 Assert.StartsWith(Path.GetFileName(slice) + ".", Path.GetFileName(f), StringComparison.Ordinal));
         }
     }
+
+    [Fact]
+    public void Every_domain_error_has_an_explicit_status_in_the_one_mapping()
+    {
+        var errors = typeof(DomainException).Assembly.GetTypes()
+            .Where(t => typeof(DomainException).IsAssignableFrom(t) && !t.IsAbstract)
+            .Append(typeof(ConcurrencyConflictException))
+            .ToList();
+        Assert.Contains(typeof(InsufficientStockException), errors);
+        Assert.All(errors, t => Assert.True(ProblemMapping.ByType.ContainsKey(t), $"{t.Name} has no status in ProblemMapping."));
+    }
+
+    [Fact]
+    public void Only_plain_domain_exceptions_answer_400_and_every_named_rule_answers_409()
+    {
+        // A subtype exists to name a state rule ("could succeed later"), so it is 409; input errors stay plain DomainException.
+        Assert.All(ProblemMapping.ByType, pair => Assert.Equal(
+            pair.Key == typeof(DomainException) ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict, pair.Value.Status));
+    }
+
+    [Fact]
+    public void An_unlisted_exception_is_not_answered_as_a_rule()
+    {
+        Assert.Null(ProblemMapping.For(new InvalidOperationException()));
+        Assert.Equal(StatusCodes.Status400BadRequest, ProblemMapping.For(new DomainException("x"))?.Status);
+    }
+
+    [Fact]
+    public void No_slice_builds_its_own_400_or_409()
+    {
+        var features = Path.Combine(RepoRoot(), "src", "Inventory.Api", "Features");
+        var files = Directory.GetFiles(features, "*.cs", SearchOption.AllDirectories);
+        Assert.NotEmpty(files);
+        Assert.All(files, file =>
+        {
+            var match = OwnErrorAnswer().Match(File.ReadAllText(file));
+            Assert.False(match.Success, $"{Path.GetFileName(file)} uses '{match.Value}'. Throw a domain exception and let ProblemMapping answer.");
+        });
+    }
+
+    [GeneratedRegex(@"\bcatch\b|\b(TypedResults|Results)\.(BadRequest|Conflict|ValidationProblem|Problem|StatusCode|UnprocessableEntity)\b")]
+    private static partial Regex OwnErrorAnswer();
 
     private static string RepoRoot()
     {
