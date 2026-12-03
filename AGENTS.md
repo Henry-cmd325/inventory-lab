@@ -2,7 +2,7 @@
 
 This is an experiment of [my-factory](https://github.com/Henry-cmd325/my-factory). Follow the factory skills (the `factory` plugin, installed through `.claude/settings.json`); when a skill and this file disagree, the skill wins, and note the conflict in `EXPERIMENTS.md`.
 
-If no `factory:*` skills are loaded (cloud sessions often do not load the plugin), read every `skills/*/SKILL.md` from https://github.com/Henry-cmd325/my-factory/tree/v0.2.2/skills (the tag in `.claude/settings.json`) before writing code, and record in `EXPERIMENTS.md` that the plugin did not load. Do the same when the skills are loaded but `claude plugin list` shows a `factory` version other than that tag (a cached cloud environment keeps the old one, inventory run 5), and record that the plugin was stale.
+If no `factory:*` skills are loaded (cloud sessions often do not load the plugin), read every `skills/*/SKILL.md` from https://github.com/Henry-cmd325/my-factory/tree/v0.3.0/skills (the tag in `.claude/settings.json`) before writing code, and record in `EXPERIMENTS.md` that the plugin did not load. Do the same when the skills are loaded but `claude plugin list` shows a `factory` version other than that tag (a cached cloud environment keeps the old one, inventory run 5), and record that the plugin was stale.
 
 ## Defaults
 
